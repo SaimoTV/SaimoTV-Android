@@ -79,6 +79,12 @@ class CelularActivity : AppCompatActivity() {
         // Voltou do player ou dos Ajustes: favoritos e listas podem ter mudado.
         if (primeiraVez) { primeiraVez = false; return }
         mostrar()
+        when (abaAtual) {
+            1 -> abaFilmes.aoAbrir()
+            2 -> abaSeries.aoAbrir()
+            3 -> abaFavoritos.aoAbrir()
+            4 -> abaMais.aoAbrir()
+        }
         // Endereço novo (Ajustes): a lista dele é baixada já, não só na próxima abertura.
         lifecycleScope.launch(semDerrubar) {
             if (Remote.refresh(this@CelularActivity)) mostrar()
@@ -145,16 +151,8 @@ class CelularActivity : AppCompatActivity() {
 
     // ---------- tela ----------
 
-    private fun montarTela(): View {
-        val raiz = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.FUNDO)
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
-            val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(0, barras.top, 0, barras.bottom)
-            insets
-        }
+    private fun montarAbaTv(): View {
+        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         // Topo: nome, quantos canais, busca e ajustes.
         val topo = LinearLayout(this).apply {
@@ -221,6 +219,88 @@ class CelularActivity : AppCompatActivity() {
         miolo.addView(vazio, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         raiz.addView(miolo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return raiz
+    }
+
+    // ---------- abas ----------
+
+    private lateinit var conteudo: FrameLayout
+    private lateinit var barraAbas: LinearLayout
+    private val abaTv by lazy { montarAbaTv() }
+    private val abaFilmes by lazy { AbaVod(this, serie = false) }
+    private val abaSeries by lazy { AbaVod(this, serie = true) }
+    private val abaFavoritos by lazy { AbaFavoritos(this) }
+    private val abaMais by lazy { AbaMais(this, ::pedirArquivo) }
+    private var abaAtual = -1
+
+    private fun montarTela(): View {
+        val raiz = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Ui.FUNDO)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
+            val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, barras.top, 0, barras.bottom)
+            insets
+        }
+        conteudo = FrameLayout(this)
+        raiz.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        barraAbas = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Ui.CARTAO)
+            setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 6f))
+        }
+        listOf(
+            R.drawable.ic_live_tv to R.string.celular_aba_tv,
+            R.drawable.ic_movie to R.string.vod_filmes,
+            R.drawable.ic_episodes to R.string.vod_series,
+            R.drawable.ic_star to R.string.celular_favoritos,
+            R.drawable.ic_more to R.string.celular_mais,
+        ).forEachIndexed { i, (icone, nome) ->
+            barraAbas.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                Ui.tocavel(this)
+                setOnClickListener { trocarAba(i) }
+                addView(ImageView(context).apply { tag = "icone"; setImageResource(icone) },
+                    LinearLayout.LayoutParams(Ui.dp(context, 24f), Ui.dp(context, 24f)))
+                addView(Ui.texto(context, 11f).apply { tag = "nome"; text = getString(nome); gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 2f), 0, 0) })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        raiz.addView(barraAbas)
+        trocarAba(0)
+        return raiz
+    }
+
+    private fun trocarAba(i: Int) {
+        if (i == abaAtual) return
+        abaAtual = i
+        conteudo.removeAllViews()
+        val vista = when (i) {
+            0 -> abaTv
+            1 -> abaFilmes.vista.also { abaFilmes.aoAbrir() }
+            2 -> abaSeries.vista.also { abaSeries.aoAbrir() }
+            3 -> abaFavoritos.vista.also { abaFavoritos.aoAbrir() }
+            else -> abaMais.vista.also { abaMais.aoAbrir() }
+        }
+        (vista.parent as? ViewGroup)?.removeView(vista)
+        conteudo.addView(vista)
+        for (j in 0 until barraAbas.childCount) {
+            val aba = barraAbas.getChildAt(j)
+            val cor = if (j == i) Ui.ACENTO else Ui.SECUNDARIO
+            aba.findViewWithTag<ImageView>("icone").imageTintList = Ui.tingir(cor)
+            aba.findViewWithTag<TextView>("nome").setTextColor(cor)
+        }
+    }
+
+    // Minhas listas por arquivo (aba Mais).
+    private var alvoArquivo: String? = null
+    private val seletorDeArquivo = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        br.com.saimo.tv.MinhasListasTela.aoEscolherArquivo(this, uri, alvoArquivo, ::pedirArquivo) { mostrar() }
+    }
+
+    private fun pedirArquivo(alvo: String?) {
+        alvoArquivo = alvo
+        runCatching { seletorDeArquivo.launch(arrayOf("*/*")) }
     }
 
     private fun estadoVazio(): LinearLayout = LinearLayout(this).apply {
