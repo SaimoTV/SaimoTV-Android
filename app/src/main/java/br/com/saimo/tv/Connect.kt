@@ -272,9 +272,13 @@ object Connect {
      * Algo mudou aqui (progresso, favorito): manda a sincronia ao celular
      * conectado. Junta as mudanças de alguns segundos num envio só.
      */
+    /** App de celular: leva a mudança à TV em que ele está conectado como controle. */
+    @Volatile var aoMudarLocal: (() -> Unit)? = null
+
     fun avisarMudancaLocal(context: Context, atrasoMs: Long = 5000) {
         // A conta Saimo (se houver) também leva a mudança.
         Conta.agendar()
+        aoMudarLocal?.invoke()
         if (clientes.none { it.autenticado }) return
         contextoSync = context.applicationContext
         handler.removeCallbacks(mandarSync)

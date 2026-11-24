@@ -61,6 +61,9 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
             if (Conta.logado) c.getString(R.string.celular_conta_logada) else c.getString(R.string.celular_conta_entrar)) {
             ContaTela.abrir(c) { montarItens() }
         }
+        item(R.drawable.ic_cast, c.getString(R.string.celular_connect_mais), c.getString(R.string.celular_connect_mais_dica)) {
+            c.startActivity(Intent(c, RemotoActivity::class.java))
+        }
         separador()
         item(R.drawable.ic_search, c.getString(R.string.celular_buscar), null) { BuscaActivity.abrir(c) }
         item(R.drawable.ic_arrow_down, c.getString(R.string.celular_downloads), c.getString(R.string.celular_downloads_dica)) {

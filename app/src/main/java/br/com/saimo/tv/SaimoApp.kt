@@ -99,7 +99,8 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
         Telemetria.iniciar(this)
         FontesDesativadas.iniciar(this)
         Lembretes.iniciar(this)
-        Connect.iniciar(this)
+        // O celular é controle da TV, não TV: não abre o servidor do Connect.
+        if (BuildConfig.FLAVOR != "celular") Connect.iniciar(this)
         // As raízes de certificado e o cliente de rede ficam prontos numa
         // thread à parte, enquanto a primeira tela desenha: montados na hora
         // do primeiro pedido, eram até 300 ms na thread da tela num TV Box lento.

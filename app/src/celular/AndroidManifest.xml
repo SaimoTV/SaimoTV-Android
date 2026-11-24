@@ -10,7 +10,21 @@
     <uses-feature android:name="android.software.leanback" android:required="false" tools:replace="android:required" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" tools:replace="android:required" />
 
+    <!-- Som da TV no fone com a tela apagada; Android 17: falar com a TV na rede. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application>
+        <service android:name=".celular.SomDaTv" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".celular.PararSom" android:exported="false" />
+        <activity
+            android:name=".celular.RemotoActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Saimo.Celular" />
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="br.com.saimo.tv.celular.OpcoesDoCast" />

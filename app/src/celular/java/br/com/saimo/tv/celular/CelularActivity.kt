@@ -68,6 +68,8 @@ class CelularActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Chromecast.ligar(this)
+        // A última TV pareada volta sozinha (controle e som no fone).
+        ConnectCliente.iniciar(this)
         setContentView(montarTela())
         Favorites.load(this)
         carregar()
