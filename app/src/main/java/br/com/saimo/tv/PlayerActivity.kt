@@ -332,7 +332,22 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
     }
 
     private suspend fun preparar() {
-        var r = Titulos.resolver(this, alvo)
+        // Baixado no aparelho (celular): toca o arquivo, sem ir à rede atrás das fontes.
+        val local = intent.getStringExtra(EXTRA_DIRECT_URL)?.takeIf { it.startsWith("file:") || it.startsWith("content:") }
+        if (local != null) {
+            val t = intent.getIntExtra(TEMPORADA, 0)
+            val e = intent.getIntExtra(EPISODIO, 0)
+            val fontes = mapOf("dub" to listOf(local))
+            val serie = alvo.serie && t > 0 && e > 0
+            resolvido = Titulos.Resolvido(
+                alvo = alvo,
+                nomeChave = if (serie) alvo.nomeCompleto else alvo.titulo,
+                filme = if (serie) null else Filme(alvo.titulo, fontes),
+                episodios = if (serie) listOf(Titulos.Ep(t, e, fontes)) else emptyList(),
+                tmdbId = alvo.tmdbId,
+            )
+        }
+        var r = resolvido ?: Titulos.resolver(this, alvo)
         if (r == null && alvo.letra.isBlank()) {
             val achado = Vod.achar(this, alvo.titulo, alvo.serie)
                 ?: Vod.buscar(this, alvo.titulo, 5).firstOrNull()

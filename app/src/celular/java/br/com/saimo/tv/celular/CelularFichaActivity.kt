@@ -56,6 +56,7 @@ class CelularFichaActivity : AppCompatActivity() {
     private lateinit var sinopse: TextView
     private lateinit var assistir: TextView
     private lateinit var favorito: TextView
+    private lateinit var baixar: TextView
     private lateinit var carregando: ProgressBar
     private lateinit var blocoTemporadas: LinearLayout
     private lateinit var temporadas: LinearLayout
@@ -145,7 +146,8 @@ class CelularFichaActivity : AppCompatActivity() {
         }
     }
 
-    private fun mostrarCapa(url: String) = capa.load(url) { crossfade(true) }
+    private var capaUrl = ""
+    private fun mostrarCapa(url: String) { capaUrl = url; capa.load(url) { crossfade(true) } }
 
     private fun duracao(min: Int) = if (min >= 60) "${min / 60}h ${min % 60}min" else "${min}min"
 
@@ -167,6 +169,36 @@ class CelularFichaActivity : AppCompatActivity() {
             val fracao = Progresso.fracao(this, r.chave(null))
             assistir.text = getString(if (fracao != null && fracao in 0.01f..0.95f) R.string.celular_continuar_filme else R.string.celular_assistir)
             assistir.setOnClickListener { PlayerActivity.abrir(this, alvo) }
+        }
+        atualizarBaixar(r)
+    }
+
+    /** Filme: baixar, o andamento ou "baixado" (toca sem internet). Série: cada episódio tem o seu. */
+    private fun atualizarBaixar(r: Titulos.Resolvido) {
+        if (r.serie) { baixar.visibility = View.GONE; return }
+        baixar.visibility = View.VISIBLE
+        val item = Baixados.de(this, alvo)
+        val pronto = item?.let { Baixados.arquivoPronto(this, it) }
+        baixar.text = getString(when {
+            pronto != null -> R.string.celular_assistir_baixado
+            item != null -> R.string.celular_baixando_curto
+            else -> R.string.celular_baixar
+        })
+        baixar.setOnClickListener {
+            when {
+                pronto != null -> PlayerActivity.abrir(this, alvo, directUrl = pronto)
+                item != null -> startActivity(android.content.Intent(this, DownloadsActivity::class.java))
+                else -> pedirDownload(r, null)
+            }
+        }
+    }
+
+    private fun pedirDownload(r: Titulos.Resolvido, ep: Titulos.Ep?) {
+        lifecycleScope.launch(semDerrubar) {
+            val ok = Baixados.baixar(this@CelularFichaActivity, r, ep, capaUrl)
+            Toast.makeText(this@CelularFichaActivity, if (ok) R.string.celular_download_comecou else R.string.celular_sem_baixavel, Toast.LENGTH_LONG).show()
+            atualizarBaixar(r)
+            if (r.serie) mostrarTemporada(temporadaAberta)
         }
     }
 
@@ -256,6 +288,22 @@ class CelularFichaActivity : AppCompatActivity() {
             textos.addView(Ui.texto(c, 12f, Ui.FRACO).apply { text = s; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
         }
         linha.addView(textos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val baixado = Baixados.de(c, alvo, ep.temporada, ep.numero)
+        val pronto = baixado?.let { Baixados.arquivoPronto(c, it) }
+        linha.addView(ImageView(c).apply {
+            setImageResource(if (pronto != null) R.drawable.ic_check else R.drawable.ic_arrow_down)
+            imageTintList = Ui.tingir(if (baixado != null) Ui.ACENTO else Ui.SECUNDARIO)
+            contentDescription = getString(R.string.celular_baixar)
+            val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
+            Ui.tocavel(this)
+            setOnClickListener {
+                when {
+                    pronto != null -> PlayerActivity.abrir(c, alvo, ep.temporada, ep.numero, directUrl = pronto)
+                    baixado != null -> startActivity(android.content.Intent(c, DownloadsActivity::class.java))
+                    else -> pedirDownload(r, ep)
+                }
+            }
+        }, LinearLayout.LayoutParams(Ui.dp(c, 44f), Ui.dp(c, 44f)))
         return linha
     }
 
@@ -357,6 +405,19 @@ class CelularFichaActivity : AppCompatActivity() {
             marginStart = Ui.dp(c, 10f)
         })
         col.addView(acoes)
+        baixar = Ui.texto(c, 15f, negrito = true).apply {
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            background = Ui.fundo(Ui.CARTAO, 24f, c)
+            setPadding(Ui.dp(c, 16f), Ui.dp(c, 12f), Ui.dp(c, 16f), Ui.dp(c, 12f))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_arrow_down, 0, 0, 0)
+            compoundDrawableTintList = Ui.tingir(Ui.ACENTO)
+            compoundDrawablePadding = Ui.dp(c, 6f)
+            Ui.tocavel(this)
+        }
+        col.addView(baixar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(Ui.dp(c, 16f), Ui.dp(c, 10f), Ui.dp(c, 16f), 0)
+        })
 
         carregando = ProgressBar(c).apply { indeterminateTintList = Ui.tingir(Ui.ACENTO) }
         col.addView(carregando, LinearLayout.LayoutParams(Ui.dp(c, 32f), Ui.dp(c, 32f)).apply {

@@ -116,9 +116,9 @@ object Atualizacao {
      * se faltar algo, a tag não tiver cara de versão ou o endereço do APK não
      * for um download de release do GitHub.
      */
-    fun interpretar(json: String): Versao? = runCatching {
+    fun interpretar(json: String, qual: String = arquivoDesteApp): Versao? = runCatching {
         val raiz = JSONObject(json)
-        val arquivo = raiz.optJSONObject("arquivos")?.optJSONObject("tvbox") ?: return@runCatching null
+        val arquivo = raiz.optJSONObject("arquivos")?.optJSONObject(qual) ?: return@runCatching null
         val url = arquivo.optString("url")
         if (!urlPermitida(url)) return@runCatching null
         // A tag precisa ter cara de versão ("v1.2" ou "1.2.3"). Um "beta-v2"
@@ -129,6 +129,9 @@ object Atualizacao {
         val sha = arquivo.optString("sha256").trim().lowercase().ifEmpty { null }
         Versao(tag, numero, raiz.optString("notas"), url, arquivo.optLong("bytes", 0), sha)
     }.getOrNull()
+
+    /** O APK deste app no versao.json: o do TV Box ou o do celular (variante `celular`). */
+    private val arquivoDesteApp: String get() = if (BuildConfig.FLAVOR == "celular") "celular" else "tvbox"
 
     private val HOSTS_DE_REDIRECIONAMENTO = setOf(
         "objects.githubusercontent.com", "release-assets.githubusercontent.com")

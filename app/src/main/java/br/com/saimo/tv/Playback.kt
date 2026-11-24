@@ -279,6 +279,11 @@ object Playback {
     }
 
     fun mediaSource(context: Context, source: Source): MediaSource {
+        // Arquivo no aparelho (download do celular): direto do disco.
+        if (source.url.startsWith("file:") || source.url.startsWith("content:")) {
+            return ProgressiveMediaSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context))
+                .createMediaSource(MediaItem.fromUri(source.url))
+        }
         val cabecalhos = linkedMapOf<String, String>()
         // Todo navegador e todo player manda `Accept`; o OkHttp não manda
         // nenhum, e há servidor que trata a ausência como cliente suspeito.

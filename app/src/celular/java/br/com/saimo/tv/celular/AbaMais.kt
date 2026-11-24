@@ -63,6 +63,9 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
         }
         separador()
         item(R.drawable.ic_search, c.getString(R.string.celular_buscar), null) { BuscaActivity.abrir(c) }
+        item(R.drawable.ic_arrow_down, c.getString(R.string.celular_downloads), c.getString(R.string.celular_downloads_dica)) {
+            c.startActivity(Intent(c, DownloadsActivity::class.java))
+        }
         item(R.drawable.ic_guide, c.getString(R.string.guide), null) { c.startActivity(Intent(c, GuideActivity::class.java)) }
         item(R.drawable.ic_football, c.getString(R.string.celular_eventos), null) { c.startActivity(Intent(c, EventosActivity::class.java)) }
         item(R.drawable.ic_radio, c.getString(R.string.celular_radios), null) { c.startActivity(Intent(c, RadiosActivity::class.java)) }

@@ -72,6 +72,12 @@ class CelularActivity : AppCompatActivity() {
         carregar()
         // Com dois perfis ou mais: "Quem está assistindo?" (a tela do TV Box, por toque).
         if (savedInstanceState == null && br.com.saimo.tv.Perfis.deveEscolherAoAbrir()) br.com.saimo.tv.PerfisActivity.abrir(this)
+        // Versão nova (arquivos.celular no versao.json): oferece ao abrir.
+        else if (savedInstanceState == null) atualizacao.ofertar()
+    }
+
+    private val atualizacao by lazy {
+        br.com.saimo.tv.OfertaDeAtualizacao(this) { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_SHORT).show() }
     }
 
     private var primeiraVez = true

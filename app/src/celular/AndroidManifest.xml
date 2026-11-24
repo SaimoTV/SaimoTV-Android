@@ -41,6 +41,12 @@
             android:theme="@style/Theme.Saimo.Celular" />
 
         <activity
+            android:name=".celular.DownloadsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Saimo.Celular" />
+
+        <activity
             android:name=".celular.CelularPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
