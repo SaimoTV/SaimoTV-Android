@@ -16,6 +16,15 @@ val chave = Properties().apply {
     if (arquivo.exists()) arquivo.inputStream().use { load(it) }
 }
 
+/**
+ * Chave do app de celular (a mesma do app antigo em React Native, para instalar
+ * por cima dele). Fora do Git, em keystore-celular.properties.
+ */
+val chaveCelular = Properties().apply {
+    val arquivo = rootProject.file("keystore-celular.properties")
+    if (arquivo.exists()) arquivo.inputStream().use { load(it) }
+}
+
 android {
     namespace = "br.com.saimo.tv"
     compileSdk {
@@ -28,8 +37,8 @@ android {
         // Até a 2.0.2 era o 5 (21); quem ainda tem Android 5 fica na 2.0.2.
         minSdk = 23
         targetSdk = 37
-        versionCode = 30310
-        versionName = "3.3.10"
+        versionCode = 30400
+        versionName = "3.4.0"
     }
 
     signingConfigs {
@@ -42,6 +51,35 @@ android {
                 keyPassword = chave.getProperty("keyPassword")
             }
         }
+        create("celular") {
+            val arquivo = chaveCelular.getProperty("storeFile")
+            if (arquivo != null) {
+                storeFile = file(arquivo)
+                storePassword = chaveCelular.getProperty("storePassword")
+                keyAlias = chaveCelular.getProperty("keyAlias")
+                keyPassword = chaveCelular.getProperty("keyPassword")
+            }
+        }
+    }
+
+    /**
+     * Dois apps do mesmo código: `tv` é o TV Box de sempre; `celular` é o app de
+     * celular nativo (antes React Native, 43 MB), com telas de toque em
+     * src/celular e o id do app de celular publicado (com.saimo.tv), para
+     * entrar no lugar dele. O resto (listas, guia, perfis, conta, player) é
+     * o mesmo do TV Box.
+     */
+    flavorDimensions += "aparelho"
+    productFlavors {
+        create("tv") {
+            dimension = "aparelho"
+            if (chave.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("saimo")
+        }
+        create("celular") {
+            dimension = "aparelho"
+            applicationId = "com.saimo.tv"
+            if (chaveCelular.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("celular")
+        }
     }
 
     buildTypes {
@@ -50,20 +88,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Sem o keystore.properties (outra máquina), cai na de depuração —
+            // A chave vem de cada app (productFlavors): a do TV Box ou a do
+            // celular. Sem o arquivo dela (outra máquina), a de depuração —
             // serve para compilar, mas o APK publicado tem de sair daqui.
-            signingConfig = if (chave.getProperty("storeFile") != null) {
-                signingConfigs.getByName("saimo")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = null
         }
         debug {
             // Igual à publicada: instalar o teste por cima da versão de
             // verdade, e vice-versa, sem "assinaturas não conferem".
-            if (chave.getProperty("storeFile") != null) {
-                signingConfig = signingConfigs.getByName("saimo")
-            }
+            signingConfig = null
         }
     }
 

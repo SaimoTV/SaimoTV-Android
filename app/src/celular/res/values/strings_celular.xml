@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="celular_ajustes">Ajustes</string>
+    <string name="celular_buscar_canal">Buscar canal</string>
+    <string name="celular_bem_vindo">Bem-vindo ao Saimo!</string>
+    <string name="celular_sem_lista">Para começar, adicione uma lista M3U (só o link já basta), uma lista com usuário e senha ou o endereço de uma lista do Saimo.</string>
+    <string name="celular_adicionar_lista">Adicionar lista</string>
+    <string name="celular_todos">Todos</string>
+    <string name="celular_agora_depois">%1$s · a seguir: %2$s</string>
+    <string name="celular_canal_fora">Este canal não abriu em nenhuma fonte.</string>
+    <string name="celular_fonte_de">Fonte %1$d de %2$d</string>
+    <string name="celular_voltar">Voltar</string>
+    <string name="celular_canal_anterior">Canal anterior</string>
+    <string name="celular_proximo_canal">Próximo canal</string>
+    <string name="celular_deslize">Deslize para trocar de canal</string>
+    <string name="celular_tentar_de_novo">Tentar de novo</string>
+    <plurals name="celular_canais">
+        <item quantity="one">%d canal</item>
+        <item quantity="other">%d canais</item>
+    </plurals>
+</resources>

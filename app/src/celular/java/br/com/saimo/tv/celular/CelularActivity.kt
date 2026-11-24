@@ -1,0 +1,413 @@
+package br.com.saimo.tv.celular
+
+import android.content.Intent
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import br.com.saimo.tv.AjustesActivity
+import br.com.saimo.tv.Categorias
+import br.com.saimo.tv.Channel
+import br.com.saimo.tv.Enderecos
+import br.com.saimo.tv.Epg
+import br.com.saimo.tv.Favorites
+import br.com.saimo.tv.FontesDesativadas
+import br.com.saimo.tv.MinhasListas
+import br.com.saimo.tv.R
+import br.com.saimo.tv.Remote
+import br.com.saimo.tv.SemListaActivity
+import br.com.saimo.tv.semDerrubar
+import coil3.load
+import coil3.request.crossfade
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Ao vivo no celular: seções em pílulas, busca, favoritos e o "agora / a
+ * seguir" do guia em cada canal. Tocar abre o player em tela cheia.
+ *
+ * Os canais e o guia são os do TV Box ([MinhasListas], [Remote], [Epg]); só a
+ * tela é de toque.
+ */
+@UnstableApi
+class CelularActivity : AppCompatActivity() {
+
+    private lateinit var lista: RecyclerView
+    private lateinit var secoes: RecyclerView
+    private lateinit var contagem: TextView
+    private lateinit var busca: EditText
+    private lateinit var vazio: LinearLayout
+    private lateinit var carregando: ProgressBar
+
+    private val canais = CanaisAdapter()
+    private val pilulas = SecoesAdapter()
+
+    private var todos: List<Channel> = emptyList()
+    private var numeros: Map<String, Int> = emptyMap()
+    private var secaoEscolhida: String? = null
+    private var filtro = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(montarTela())
+        Favorites.load(this)
+        carregar()
+    }
+
+    private var primeiraVez = true
+
+    override fun onResume() {
+        super.onResume()
+        // Voltou do player ou dos Ajustes: favoritos e listas podem ter mudado.
+        if (primeiraVez) { primeiraVez = false; return }
+        mostrar()
+        // Endereço novo (Ajustes): a lista dele é baixada já, não só na próxima abertura.
+        lifecycleScope.launch(semDerrubar) {
+            if (Remote.refresh(this@CelularActivity)) mostrar()
+            Epg.load(this@CelularActivity) { runOnUiThread { canais.notifyDataSetChanged() } }
+        }
+    }
+
+    // ---------- dados ----------
+
+    private fun carregar() {
+        lifecycleScope.launch(semDerrubar) {
+            carregando.visibility = View.VISIBLE
+            withContext(Dispatchers.IO) {
+                if (Remote.channels.isEmpty() && Enderecos.canais != null) Remote.loadCached(this@CelularActivity)
+                Epg.carregarCache(this@CelularActivity)
+            }
+            mostrar()
+            // A lista do endereço pode ter mudado desde a última vez.
+            if (Remote.refresh(this@CelularActivity)) mostrar()
+            carregando.visibility = View.GONE
+            Epg.load(this@CelularActivity) { runOnUiThread { canais.notifyDataSetChanged() } }
+        }
+        // O "agora" do guia anda: a lista se atualiza a cada minuto.
+        lifecycleScope.launch(semDerrubar) {
+            while (true) { delay(60_000); canais.notifyDataSetChanged() }
+        }
+    }
+
+    private fun mostrar() {
+        todos = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela()))
+        numeros = Categorias.ordenarFixo(todos).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+        val semLista = todos.isEmpty() && Enderecos.canais == null && MinhasListas.todas().isEmpty()
+        vazio.visibility = if (semLista) View.VISIBLE else View.GONE
+        val nomes = buildList {
+            add(TODOS)
+            if (todos.any { Favorites.contains(it.name) }) add(Categorias.FAVORITOS)
+            todos.map { Categorias.de(it) }.distinct().forEach { add(it) }
+        }
+        if (secaoEscolhida != null && secaoEscolhida !in nomes) secaoEscolhida = null
+        pilulas.mostrar(nomes, secaoEscolhida ?: TODOS)
+        filtrar()
+    }
+
+    private fun filtrar() {
+        val termo = Epg.normalise(filtro)
+        val visiveis = todos.filter { c ->
+            val naSecao = when (secaoEscolhida) {
+                null, TODOS -> true
+                Categorias.FAVORITOS -> Favorites.contains(c.name)
+                else -> Categorias.de(c) == secaoEscolhida
+            }
+            naSecao && (termo.isEmpty() || Epg.normalise(c.name).contains(termo))
+        }
+        canais.mostrar(visiveis)
+        contagem.text = resources.getQuantityString(R.plurals.celular_canais, todos.size, todos.size)
+    }
+
+    private fun abrir(canal: Channel) {
+        val visiveis = canais.itens
+        CanaisNoAr.lista = visiveis
+        startActivity(Intent(this, CelularPlayerActivity::class.java)
+            .putExtra(CelularPlayerActivity.EXTRA_INDICE, visiveis.indexOf(canal).coerceAtLeast(0)))
+    }
+
+    // ---------- tela ----------
+
+    private fun montarTela(): View {
+        val raiz = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Ui.FUNDO)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
+            val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, barras.top, 0, barras.bottom)
+            insets
+        }
+
+        // Topo: nome, quantos canais, busca e ajustes.
+        val topo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(context, 20f), Ui.dp(context, 14f), Ui.dp(context, 12f), Ui.dp(context, 6f))
+        }
+        val titulos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titulos.addView(Ui.texto(this, 26f, negrito = true).apply { text = getString(R.string.app_name) })
+        contagem = Ui.texto(this, 13f, Ui.SECUNDARIO)
+        titulos.addView(contagem)
+        topo.addView(titulos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topo.addView(botaoIcone(R.drawable.ic_settings, getString(R.string.celular_ajustes)) {
+            startActivity(Intent(this, AjustesActivity::class.java))
+        })
+        raiz.addView(topo)
+
+        busca = EditText(this).apply {
+            hint = getString(R.string.celular_buscar_canal)
+            setHintTextColor(Ui.FRACO)
+            setTextColor(Ui.TEXTO)
+            textSize = 16f
+            isSingleLine = true
+            background = Ui.fundo(Ui.CARTAO, 14f, context)
+            setPadding(Ui.dp(context, 16f), Ui.dp(context, 12f), Ui.dp(context, 16f), Ui.dp(context, 12f))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawablePadding = Ui.dp(context, 10f)
+            compoundDrawableTintList = Ui.tingir(Ui.SECUNDARIO)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { filtro = s?.toString().orEmpty(); filtrar() }
+            })
+        }
+        raiz.addView(busca, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(Ui.dp(this@CelularActivity, 16f), Ui.dp(this@CelularActivity, 6f), Ui.dp(this@CelularActivity, 16f), Ui.dp(this@CelularActivity, 8f))
+        })
+
+        secoes = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            adapter = pilulas
+            clipToPadding = false
+            setPadding(Ui.dp(context, 12f), 0, Ui.dp(context, 12f), Ui.dp(context, 6f))
+        }
+        raiz.addView(secoes)
+
+        val miolo = FrameLayout(this)
+        lista = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(context)
+            adapter = canais
+            clipToPadding = false
+            setPadding(0, 0, 0, Ui.dp(context, 16f))
+            setHasFixedSize(true)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, estado: Int) {
+                    if (estado == RecyclerView.SCROLL_STATE_DRAGGING) esconderTeclado()
+                }
+            })
+        }
+        miolo.addView(lista)
+        carregando = ProgressBar(this).apply { indeterminateTintList = Ui.tingir(Ui.ACENTO); visibility = View.GONE }
+        miolo.addView(carregando, FrameLayout.LayoutParams(Ui.dp(this, 40f), Ui.dp(this, 40f), Gravity.CENTER))
+        vazio = estadoVazio()
+        miolo.addView(vazio, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        raiz.addView(miolo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return raiz
+    }
+
+    private fun estadoVazio(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        visibility = View.GONE
+        setPadding(Ui.dp(context, 32f), 0, Ui.dp(context, 32f), 0)
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_live_tv)
+            imageTintList = Ui.tingir(Ui.SECUNDARIO)
+        }, LinearLayout.LayoutParams(Ui.dp(context, 64f), Ui.dp(context, 64f)))
+        addView(Ui.texto(context, 20f, negrito = true).apply {
+            text = getString(R.string.celular_bem_vindo); gravity = Gravity.CENTER
+            setPadding(0, Ui.dp(context, 12f), 0, Ui.dp(context, 6f))
+        })
+        addView(Ui.texto(context, 15f, Ui.SECUNDARIO).apply { text = getString(R.string.celular_sem_lista); gravity = Gravity.CENTER })
+        addView(Ui.texto(context, 16f, Ui.FUNDO, negrito = true).apply {
+            text = getString(R.string.celular_adicionar_lista)
+            gravity = Gravity.CENTER
+            background = Ui.fundo(Ui.ACENTO, 24f, context)
+            setPadding(Ui.dp(context, 28f), Ui.dp(context, 14f), Ui.dp(context, 28f), Ui.dp(context, 14f))
+            Ui.tocavel(this)
+            setOnClickListener { startActivity(Intent(context, SemListaActivity::class.java)) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = Ui.dp(context, 20f)
+        })
+    }
+
+    private fun botaoIcone(icone: Int, descricao: String, aoTocar: () -> Unit) = ImageView(this).apply {
+        setImageResource(icone)
+        imageTintList = Ui.tingir(Ui.TEXTO)
+        contentDescription = descricao
+        val p = Ui.dp(context, 10f)
+        setPadding(p, p, p, p)
+        background = Ui.fundo(Ui.CARTAO, 24f, context)
+        Ui.tocavel(this)
+        setOnClickListener { aoTocar() }
+        layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 44f), Ui.dp(context, 44f)).apply { marginStart = Ui.dp(context, 8f) }
+    }
+
+    private fun esconderTeclado() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(busca.windowToken, 0)
+        busca.clearFocus()
+    }
+
+    // ---------- seções ----------
+
+    private inner class SecoesAdapter : RecyclerView.Adapter<SecoesAdapter.Holder>() {
+        var nomes: List<String> = emptyList()
+        var marcada: String = TODOS
+
+        fun mostrar(novos: List<String>, escolhida: String) {
+            nomes = novos; marcada = escolhida; notifyDataSetChanged()
+        }
+
+        inner class Holder(val v: TextView) : RecyclerView.ViewHolder(v)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(Ui.texto(parent.context, 14f, negrito = true).apply {
+            setPadding(Ui.dp(context, 16f), Ui.dp(context, 9f), Ui.dp(context, 16f), Ui.dp(context, 9f))
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = Ui.dp(context, 4f); marginEnd = Ui.dp(context, 4f)
+            }
+            Ui.tocavel(this)
+        })
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val nome = nomes[position]
+            val ativa = nome == marcada
+            holder.v.text = if (nome == TODOS) getString(R.string.celular_todos) else nome
+            holder.v.setTextColor(if (ativa) Ui.FUNDO else Ui.TEXTO)
+            holder.v.background = Ui.fundo(if (ativa) Ui.ACENTO else Ui.CARTAO, 20f, holder.v.context)
+            holder.v.setOnClickListener {
+                secaoEscolhida = nome
+                marcada = nome
+                notifyDataSetChanged()
+                filtrar()
+                lista.scrollToPosition(0)
+            }
+        }
+
+        override fun getItemCount() = nomes.size
+    }
+
+    // ---------- canais ----------
+
+    private inner class CanaisAdapter : RecyclerView.Adapter<CanaisAdapter.Holder>() {
+        var itens: List<Channel> = emptyList()
+
+        fun mostrar(novos: List<Channel>) { itens = novos; notifyDataSetChanged() }
+
+        inner class Holder(raiz: View) : RecyclerView.ViewHolder(raiz) {
+            val logo: ImageView = raiz.findViewWithTag("logo")
+            val inicial: TextView = raiz.findViewWithTag("inicial")
+            val numero: TextView = raiz.findViewWithTag("numero")
+            val nome: TextView = raiz.findViewWithTag("nome")
+            val agora: TextView = raiz.findViewWithTag("agora")
+            val barra: ProgressBar = raiz.findViewWithTag("barra")
+            val estrela: ImageView = raiz.findViewWithTag("estrela")
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val c = parent.context
+            val linha = LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(Ui.dp(c, 16f), Ui.dp(c, 10f), Ui.dp(c, 8f), Ui.dp(c, 10f))
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                Ui.tocavel(this)
+            }
+            val caixaLogo = FrameLayout(c).apply { background = Ui.fundo(Ui.CARTAO, 12f, c) }
+            caixaLogo.addView(Ui.texto(c, 20f, Ui.SECUNDARIO, negrito = true).apply { tag = "inicial"; gravity = Gravity.CENTER },
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            caixaLogo.addView(ImageView(c).apply {
+                tag = "logo"; scaleType = ImageView.ScaleType.FIT_CENTER
+                val p = Ui.dp(c, 6f); setPadding(p, p, p, p)
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            linha.addView(caixaLogo, LinearLayout.LayoutParams(Ui.dp(c, 64f), Ui.dp(c, 48f)))
+
+            val textos = LinearLayout(c).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(Ui.dp(c, 14f), 0, Ui.dp(c, 8f), 0)
+            }
+            val cima = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            cima.addView(Ui.texto(c, 12f, Ui.ACENTO, negrito = true).apply { tag = "numero"; setPadding(0, 0, Ui.dp(c, 6f), 0) })
+            cima.addView(Ui.texto(c, 16f, negrito = true).apply { tag = "nome"; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })
+            textos.addView(cima)
+            textos.addView(Ui.texto(c, 13f, Ui.SECUNDARIO).apply { tag = "agora"; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })
+            textos.addView(ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply {
+                tag = "barra"; max = 1000
+                progressTintList = Ui.tingir(Ui.ACENTO)
+                progressBackgroundTintList = Ui.tingir(Ui.CARTAO_FORTE)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 4f)).apply { topMargin = Ui.dp(c, 6f) })
+            linha.addView(textos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            linha.addView(ImageView(c).apply {
+                tag = "estrela"
+                val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
+                Ui.tocavel(this)
+            }, LinearLayout.LayoutParams(Ui.dp(c, 44f), Ui.dp(c, 44f)))
+            return Holder(linha)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val canal = itens[position]
+            holder.nome.text = canal.name
+            holder.numero.text = numeros[canal.name]?.toString().orEmpty()
+            holder.inicial.text = canal.name.trim().take(1).uppercase()
+            holder.inicial.visibility = View.VISIBLE
+            val logo = canal.logo
+            if (logo.isNullOrBlank()) {
+                holder.logo.setImageDrawable(null)
+            } else {
+                holder.logo.load(logo) {
+                    crossfade(true)
+                    listener(onSuccess = { _, _ -> holder.inicial.visibility = View.INVISIBLE })
+                }
+            }
+            val nn = Epg.nowNext(canal.name)
+            if (nn != null) {
+                val agora = System.currentTimeMillis()
+                holder.agora.text = nn.second?.let { getString(R.string.celular_agora_depois, nn.first.title, it.title) } ?: nn.first.title
+                holder.barra.visibility = View.VISIBLE
+                holder.barra.progress = (nn.first.progress(agora) * 1000).toInt()
+            } else {
+                holder.agora.text = Categorias.de(canal)
+                holder.barra.visibility = View.GONE
+            }
+            val favorito = Favorites.contains(canal.name)
+            holder.estrela.setImageResource(if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline)
+            holder.estrela.imageTintList = Ui.tingir(if (favorito) Ui.ACENTO else Ui.FRACO)
+            holder.estrela.contentDescription = getString(if (favorito) R.string.opcoes_desfavoritar else R.string.opcoes_favoritar)
+            holder.estrela.setOnClickListener {
+                Favorites.toggle(this@CelularActivity, canal.name)
+                mostrar()
+            }
+            holder.itemView.setOnClickListener { abrir(canal) }
+        }
+
+        override fun getItemCount() = itens.size
+    }
+
+    companion object {
+        private const val TODOS = "\u0000todos"
+    }
+}
+
+/** Os canais que o player percorre (a lista que estava na tela ao tocar). */
+internal object CanaisNoAr {
+    @Volatile var lista: List<Channel> = emptyList()
+}

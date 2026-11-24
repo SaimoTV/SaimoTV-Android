@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App de celular (variante "celular" do mesmo código do TV Box). Telas de toque
+  em src/celular; o resto é o do TV Box. Aqui só o que muda no manifesto.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Celular: sem exigir TV; toque obrigatório. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" tools:replace="android:required" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="true" tools:replace="android:required" />
+
+    <application>
+        <!-- A abertura da TV não é a porta de entrada aqui. -->
+        <activity android:name=".EscolhaActivity" tools:node="merge">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <!-- Busca do sistema: autoridade própria (o TV Box instalado no mesmo aparelho usa a dele). -->
+        <provider
+            android:name=".BuscaDoSistema"
+            android:authorities="com.saimo.tv.busca"
+            tools:replace="android:authorities" />
+
+        <activity
+            android:name=".celular.CelularActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Saimo.Celular">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".celular.CelularPlayerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.Saimo.Celular.Player" />
+    </application>
+</manifest>

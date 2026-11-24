@@ -1,0 +1,360 @@
+package br.com.saimo.tv.celular
+
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Rational
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import br.com.saimo.tv.Channel
+import br.com.saimo.tv.Epg
+import br.com.saimo.tv.Faixas
+import br.com.saimo.tv.Favorites
+import br.com.saimo.tv.Painel
+import br.com.saimo.tv.Playback
+import br.com.saimo.tv.Preferencias
+import br.com.saimo.tv.R
+import br.com.saimo.tv.SaimoRenderersFactory
+import kotlin.math.abs
+
+/**
+ * Canal ao vivo em tela cheia no celular.
+ *
+ * Fonte que não abre em 15 s, ou que dá erro, passa para a seguinte do canal
+ * (como no TV Box); a que já tocava e tropeçou é reaberta antes de trocar.
+ * Toque mostra ou esconde os controles; deslizar para cima ou para baixo
+ * troca de canal. Ao sair do app com o vídeo tocando, vira janelinha.
+ */
+@UnstableApi
+class CelularPlayerActivity : AppCompatActivity() {
+
+    private lateinit var player: ExoPlayer
+    private lateinit var video: PlayerView
+    private lateinit var controles: LinearLayout
+    private lateinit var nome: TextView
+    private lateinit var programa: TextView
+    private lateinit var carregando: ProgressBar
+    private lateinit var aviso: LinearLayout
+    private lateinit var avisoTexto: TextView
+    private lateinit var estrela: ImageView
+    private lateinit var fontes: ImageView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var canais: List<Channel> = emptyList()
+    private var indice = 0
+    private var fonte = 0
+    private var tocou = false
+    private var retomadas = 0
+
+    private val esconder = Runnable { mostrarControles(false) }
+    private var aoTocar: View.OnTouchListener? = null
+
+    /** Fonte que não abriu no prazo: a seguinte. */
+    private val prazo = Runnable {
+        if (!tocou) proximaFonte()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        canais = CanaisNoAr.lista
+        if (canais.isEmpty()) { finish(); return }
+        indice = intent.getIntExtra(EXTRA_INDICE, 0).coerceIn(0, canais.lastIndex)
+        setContentView(montarTela())
+        telaCheia()
+        player = ExoPlayer.Builder(this)
+            .setRenderersFactory(SaimoRenderersFactory(this))
+            .setLoadControl(DefaultLoadControl.Builder()
+                .setBufferDurationsMs(8_000, 25_000, 1_200, 2_500)
+                .setTargetBufferBytes(32 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build())
+            .build().apply {
+                playWhenReady = true
+                addListener(ouvinte)
+            }
+        video.player = player
+        tocar(indice)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::player.isInitialized) player.release()
+        super.onDestroy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Fora da janelinha, tela apagada ou outro app: o canal para (ao vivo não pausa, encerra).
+        if (!isInPictureInPictureMode && ::player.isInitialized) player.pause()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::player.isInitialized && !player.isPlaying) player.play()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ::player.isInitialized && player.isPlaying) {
+            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(naJanelinha: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(naJanelinha, config)
+        if (naJanelinha) { mostrarControles(false); aviso.visibility = View.GONE }
+    }
+
+    // ---------- tocar ----------
+
+    private fun tocar(i: Int, f: Int = 0) {
+        indice = (i + canais.size) % canais.size
+        val canal = canais[indice]
+        fonte = f.coerceIn(0, (canal.sources.size - 1).coerceAtLeast(0))
+        tocou = false
+        retomadas = 0
+        aviso.visibility = View.GONE
+        carregando.visibility = View.VISIBLE
+        handler.removeCallbacks(prazo)
+        val origem = canal.sources.getOrNull(fonte)
+        if (origem == null) { semSinal(); return }
+        player.setMediaSource(Playback.mediaSource(this, origem))
+        player.prepare()
+        player.playWhenReady = true
+        handler.postDelayed(prazo, PRAZO_MS)
+        Preferencias.ultimoCanal = canal.name
+        atualizarInfo()
+        mostrarControles(true)
+    }
+
+    private fun proximaFonte() {
+        val canal = canais.getOrNull(indice) ?: return
+        if (fonte + 1 < canal.sources.size) {
+            fonte += 1
+            tocou = false
+            retomadas = 0
+            handler.removeCallbacks(prazo)
+            player.setMediaSource(Playback.mediaSource(this, canal.sources[fonte]))
+            player.prepare()
+            handler.postDelayed(prazo, PRAZO_MS)
+            atualizarInfo()
+        } else {
+            semSinal()
+        }
+    }
+
+    private fun semSinal() {
+        handler.removeCallbacks(prazo)
+        player.stop()
+        carregando.visibility = View.GONE
+        avisoTexto.text = getString(R.string.celular_canal_fora)
+        aviso.visibility = View.VISIBLE
+        mostrarControles(true, fixo = true)
+    }
+
+    private val ouvinte = object : Player.Listener {
+        override fun onPlaybackStateChanged(estado: Int) {
+            when (estado) {
+                Player.STATE_READY -> {
+                    tocou = true
+                    retomadas = 0
+                    handler.removeCallbacks(prazo)
+                    carregando.visibility = View.GONE
+                }
+                Player.STATE_BUFFERING -> carregando.visibility = View.VISIBLE
+                else -> {}
+            }
+        }
+
+        override fun onPlayerError(erro: PlaybackException) {
+            // Fonte que vinha tocando e tropeçou (rede): reabre a mesma antes de trocar.
+            if (tocou && retomadas < 2) {
+                retomadas += 1
+                player.prepare()
+                player.play()
+                return
+            }
+            proximaFonte()
+        }
+    }
+
+    // ---------- tela ----------
+
+    private fun atualizarInfo() {
+        val canal = canais.getOrNull(indice) ?: return
+        nome.text = canal.name
+        val nn = Epg.nowNext(canal.name)
+        programa.text = when {
+            nn == null -> if (canal.sources.size > 1) getString(R.string.celular_fonte_de, fonte + 1, canal.sources.size) else ""
+            nn.second != null -> getString(R.string.celular_agora_depois, nn.first.title, nn.second!!.title)
+            else -> nn.first.title
+        }
+        val favorito = Favorites.contains(canal.name)
+        estrela.setImageResource(if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline)
+        estrela.imageTintList = Ui.tingir(if (favorito) Ui.ACENTO else Ui.TEXTO)
+        fontes.visibility = if (canal.sources.size > 1) View.VISIBLE else View.GONE
+    }
+
+    private fun mostrarControles(mostrar: Boolean, fixo: Boolean = false) {
+        handler.removeCallbacks(esconder)
+        controles.animate().alpha(if (mostrar) 1f else 0f).setDuration(180).withStartAction {
+            if (mostrar) controles.visibility = View.VISIBLE
+        }.withEndAction {
+            if (!mostrar) controles.visibility = View.GONE
+        }.start()
+        if (mostrar && !fixo) handler.postDelayed(esconder, 4_000)
+    }
+
+    private fun telaCheia() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun escolherFonte() {
+        val canal = canais.getOrNull(indice) ?: return
+        Painel.mostrar(this, getString(R.string.fontes_titulo, canal.name), canal.sources.mapIndexed { i, f ->
+            Painel.Item(f.nome ?: getString(R.string.fontes_item_amigavel, i + 1),
+                f.quality?.takeUnless { it.equals("Qualidade não informada", true) }, marcado = i == fonte) {
+                tocar(indice, i)
+            }
+        })
+    }
+
+    private fun montarTela(): View {
+        val raiz = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        video = PlayerView(this).apply {
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setShutterBackgroundColor(0xFF000000.toInt())
+        }
+        raiz.addView(video, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        carregando = ProgressBar(this).apply { indeterminateTintList = Ui.tingir(Ui.ACENTO) }
+        raiz.addView(carregando, FrameLayout.LayoutParams(Ui.dp(this, 48f), Ui.dp(this, 48f), Gravity.CENTER))
+
+        // Gestos: toque mostra/esconde; deslizar na vertical troca de canal.
+        val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                mostrarControles(controles.visibility != View.VISIBLE); return true
+            }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val dy = e2.y - (e1?.y ?: e2.y)
+                if (abs(vy) > abs(vx) && abs(dy) > Ui.dp(this@CelularPlayerActivity, 60f)) {
+                    tocar(if (dy < 0) indice + 1 else indice - 1); return true
+                }
+                return false
+            }
+        })
+        // O vídeo (e a camada dos controles, nas partes sem botão) consomem o toque antes
+        // da raiz: o mesmo detector vai em cada um.
+        val aoTocar = View.OnTouchListener { _, e -> gestos.onTouchEvent(e) }
+        raiz.setOnTouchListener(aoTocar)
+        video.setOnTouchListener(aoTocar)
+        this.aoTocar = aoTocar
+
+        controles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0x99000000.toInt())
+            setOnTouchListener(aoTocar)
+        }
+        val topo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(context, 20f), Ui.dp(context, 16f), Ui.dp(context, 20f), 0)
+        }
+        topo.addView(icone(R.drawable.ic_arrow_back, getString(R.string.celular_voltar)) { finish() })
+        val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 14f), 0, Ui.dp(context, 8f), 0) }
+        nome = Ui.texto(this, 20f, negrito = true).apply { isSingleLine = true }
+        programa = Ui.texto(this, 14f, Ui.SECUNDARIO).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
+        textos.addView(nome); textos.addView(programa)
+        topo.addView(textos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        estrela = icone(R.drawable.ic_star_outline, getString(R.string.opcoes_favoritar)) {
+            canais.getOrNull(indice)?.let { Favorites.toggle(this, it.name) }
+            atualizarInfo()
+        }
+        topo.addView(estrela)
+        fontes = icone(R.drawable.ic_swap, getString(R.string.opcoes_fontes)) { escolherFonte() }
+        topo.addView(fontes)
+        topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
+        controles.addView(topo)
+
+        // Meio vazio (o vídeo); embaixo, canal anterior e seguinte.
+        controles.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val baixo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, Ui.dp(context, 18f))
+        }
+        baixo.addView(icone(R.drawable.ic_arrow_up, getString(R.string.celular_canal_anterior)) { tocar(indice - 1) })
+        baixo.addView(Ui.texto(this, 13f, Ui.SECUNDARIO).apply {
+            text = getString(R.string.celular_deslize); setPadding(Ui.dp(context, 18f), 0, Ui.dp(context, 18f), 0)
+        })
+        baixo.addView(icone(R.drawable.ic_arrow_down, getString(R.string.celular_proximo_canal)) { tocar(indice + 1) })
+        controles.addView(baixo)
+        raiz.addView(controles, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        aviso = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+        }
+        avisoTexto = Ui.texto(this, 17f).apply { gravity = Gravity.CENTER }
+        aviso.addView(avisoTexto)
+        aviso.addView(Ui.texto(this, 15f, Ui.FUNDO, negrito = true).apply {
+            text = getString(R.string.celular_tentar_de_novo)
+            background = Ui.fundo(Ui.ACENTO, 22f, context)
+            setPadding(Ui.dp(context, 24f), Ui.dp(context, 12f), Ui.dp(context, 24f), Ui.dp(context, 12f))
+            Ui.tocavel(this)
+            setOnClickListener { tocar(indice) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(this@CelularPlayerActivity, 16f) })
+        raiz.addView(aviso, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        return raiz
+    }
+
+    private fun icone(res: Int, descricao: String, aoTocar: () -> Unit) = ImageView(this).apply {
+        setImageResource(res)
+        imageTintList = Ui.tingir(Ui.TEXTO)
+        contentDescription = descricao
+        val p = Ui.dp(context, 10f)
+        setPadding(p, p, p, p)
+        Ui.tocavel(this)
+        setOnClickListener {
+            aoTocar()
+            mostrarControles(true)
+        }
+        layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 48f), Ui.dp(context, 48f))
+    }
+
+    companion object {
+        const val EXTRA_INDICE = "indice"
+        private const val PRAZO_MS = 15_000L
+    }
+}

@@ -47,6 +47,28 @@ tela. Só aceita download `https` de `github.com/<dono>/<repo>/releases/download
 `release-assets.githubusercontent.com`) e, se o `sha256` vier no JSON, recusa o
 arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualização".
 
+## App de celular nativo (variante `celular`, em construção)
+
+O mesmo projeto monta dois apps (`productFlavors` em `app/build.gradle.kts`):
+
+| Variante | App | Id | Chave | Comando |
+|---|---|---|---|---|
+| `tv` | TV Box (o de sempre) | `br.com.saimo.tv` | `keystore.properties` | `./gradlew assembleTvRelease` |
+| `celular` | celular, no lugar do app em React Native (43 MB) | `com.saimo.tv` | `keystore-celular.properties` (a chave do app antigo, `chaves/saimo-cell.jks`) | `./gradlew assembleCelularRelease` |
+
+O código de `src/main` (listas, guia, perfis, conta, sincronia, addons, player) é
+dos dois; as telas de toque do celular ficam em `src/celular` (manifesto próprio:
+sem leanback, outra porta de entrada, autoridade de busca `com.saimo.tv.busca`).
+Sem motor de torrent: fontes torrent só com Debrid, como no TV Box. Meta: no
+máximo 10 MB (a primeira etapa saiu com 4,4 MB).
+
+Etapas: 1) ao vivo, guia e favoritos (`CelularActivity`, `CelularPlayerActivity`:
+fonte que não abre em 15 s passa para a seguinte, deslizar troca de canal,
+janelinha); 2) filmes, séries, ficha e player com episódios; 3) conta, perfis e
+sincronia (e trazer os dados do app antigo); 4) downloads, Chromecast e
+notificações; 5) Connect, eventos, rádios, novelinhas e addons. Até o fim, o app
+publicado continua sendo o em React Native. O `release.sh` monta a variante `tv`.
+
 ## O que tem
 
 Fontes sem endereço à mostra: as listas de fontes (canais e filmes) mostram só
