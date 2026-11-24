@@ -178,19 +178,33 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private var addonsVersaoVista = AddonsStore.versao.value
 
+    // A sincronia da Conta Saimo terminou: o "Continuar assistindo" e os
+    // favoritos trazidos de outro aparelho aparecem sem precisar sair da tela.
+    private var sincronizadaVista = Conta.estado.sincronizadaEm
+    private val aoSincronizar: (Conta.Estado) -> Unit = { e ->
+        if (!e.sincronizando && e.erro == null && e.sincronizadaEm > sincronizadaVista) {
+            sincronizadaVista = e.sincronizadaEm
+            runOnUiThread { lifecycleScope.launch(semDerrubar) { montarFilas() } }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         Connect.listener = this
         Connect.notificarMudancaDeEstado()
         val atual = AddonsStore.versao.value
-        if (atual != addonsVersaoVista) {
+        val sincronizou = Conta.estado.sincronizadaEm > sincronizadaVista
+        if (sincronizou) sincronizadaVista = Conta.estado.sincronizadaEm
+        if (atual != addonsVersaoVista || sincronizou) {
             addonsVersaoVista = atual
             lifecycleScope.launch(semDerrubar) { montarFilas() }
         }
+        Conta.assinar(aoSincronizar)
     }
 
     override fun onPause() {
         super.onPause()
+        Conta.cancelar(aoSincronizar)
         if (Connect.listener === this) Connect.listener = null
     }
 

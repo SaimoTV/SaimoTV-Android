@@ -28,6 +28,13 @@ import org.json.JSONObject
  */
 object SincroniaConnect {
 
+    /** A letra do título no formato do Saimo: a primeira, sem acento, em maiúscula; o resto em `#`. */
+    private fun letraDoTitulo(titulo: String): String {
+        val c = java.text.Normalizer.normalize(titulo.trim(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").firstOrNull()?.uppercaseChar()
+        return if (c != null && c in 'A'..'Z') c.toString() else "#"
+    }
+
     private const val ARQUIVO = "progresso"
 
     /** Onde parou, títulos e canais favoritos de um perfil, no formato do pacote. */
@@ -256,6 +263,9 @@ object SincroniaConnect {
             }
         }
         val lista = json.optJSONArray("progresso") ?: JSONArray()
+        // Séries já guardadas aqui ("Dark (2017)"): o que chega sem ano (TVs
+        // Samsung/LG) entra no mesmo nome, não num "Dark" à parte que não casa com o acervo.
+        val seriesDaqui = prefs.all.keys.filter { it.startsWith("u|") && !it.endsWith("|t") }.map { it.removePrefix("u|") }
         for (i in 0 until lista.length()) {
             val p = lista.optJSONObject(i) ?: continue
             val titulo = p.optString("titulo").takeIf { it.isNotBlank() } ?: continue
@@ -269,13 +279,18 @@ object SincroniaConnect {
             if (pos <= 0 || (serie && (temporada <= 0 || episodio <= 0))) continue
             if (Remocoes.tituloRemovido(reg.prog, if (serie) "s" else "f", titulo, ano, em)) continue
             // A série é guardada com o ano no nome, como no resto do app.
-            val nome = if (serie && ano.isNotBlank()) "$titulo ($ano)" else titulo
+            val nome = when {
+                serie && ano.isNotBlank() -> "$titulo ($ano)"
+                serie -> seriesDaqui.firstOrNull { it.startsWith("$titulo (") && it.endsWith(")") } ?: titulo
+                else -> titulo
+            }
             val chave = if (serie) Progresso.chaveEpisodio(nome, temporada, episodio) else Progresso.chaveFilme(nome)
             if (prefs.getLong("$chave|t", 0L) >= em) continue
             editor.putLong(chave, pos)
                 .putLong("$chave|d", p.optLong("dur"))
                 .putLong("$chave|t", em)
-            val meta = listOf(titulo, if (serie) "s" else "f", letra, ano, "", "0").joinToString("\t")
+            // Sem a letra (TVs Samsung/LG, site antigo), a do acervo: sem ela a ficha não acha o título.
+            val meta = listOf(titulo, if (serie) "s" else "f", letra.ifBlank { letraDoTitulo(titulo) }, ano, "", "0").joinToString("\t")
             if (!prefs.contains("m|$chave")) editor.putString("m|$chave", meta)
             if (serie && prefs.getLong("u|$nome|t", 0L) < em) {
                 editor.putString("u|$nome", "$meta\t$temporada\t$episodio").putLong("u|$nome|t", em)
@@ -295,8 +310,8 @@ object SincroniaConnect {
             val serie = f.optString("tipo") == "s"
             val ano = f.optString("ano")
             if (Remocoes.tituloRemovido(reg.fav, if (serie) "s" else "f", titulo, ano, f.optLong("em"))) continue
-            if (atuais.none { it.titulo == titulo && it.serie == serie && it.ano == ano }) {
-                atuais.add(0, VodFavoritos.Item(titulo, serie, f.optString("letra"), ano))
+            if (atuais.none { it.titulo == titulo && it.serie == serie && (it.ano == ano || ano.isBlank() || it.ano.isBlank()) }) {
+                atuais.add(0, VodFavoritos.Item(titulo, serie, f.optString("letra").ifBlank { letraDoTitulo(titulo) }, ano))
                 mudou = true
             }
         }
