@@ -70,6 +70,8 @@ class CelularActivity : AppCompatActivity() {
         setContentView(montarTela())
         Favorites.load(this)
         carregar()
+        // Com dois perfis ou mais: "Quem está assistindo?" (a tela do TV Box, por toque).
+        if (savedInstanceState == null && br.com.saimo.tv.Perfis.deveEscolherAoAbrir()) br.com.saimo.tv.PerfisActivity.abrir(this)
     }
 
     private var primeiraVez = true
@@ -97,6 +99,8 @@ class CelularActivity : AppCompatActivity() {
     private fun carregar() {
         lifecycleScope.launch(semDerrubar) {
             carregando.visibility = View.VISIBLE
+            // Instalado por cima do app antigo: listas, addons e conta vêm dele.
+            MigracaoDoAppAntigo.primeiraFase(this@CelularActivity)
             withContext(Dispatchers.IO) {
                 if (Remote.channels.isEmpty() && Enderecos.canais != null) Remote.loadCached(this@CelularActivity)
                 Epg.carregarCache(this@CelularActivity)
@@ -104,6 +108,11 @@ class CelularActivity : AppCompatActivity() {
             mostrar()
             // A lista do endereço pode ter mudado desde a última vez.
             if (Remote.refresh(this@CelularActivity)) mostrar()
+            // Com os canais na mão: perfis, onde parou e favoritos do app antigo.
+            if (todos.isNotEmpty()) {
+                MigracaoDoAppAntigo.segundaFase(this@CelularActivity, MinhasListas.canaisDaTela())
+                mostrar()
+            }
             carregando.visibility = View.GONE
             Epg.load(this@CelularActivity) { runOnUiThread { canais.notifyDataSetChanged() } }
         }

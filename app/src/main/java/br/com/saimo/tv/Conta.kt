@@ -125,6 +125,17 @@ object Conta {
         escopo.launch(semDerrubar) { sincronizar(forcar = true) }
     }
 
+    /**
+     * A sessão que já existia em outro app neste aparelho (o app de celular
+     * antigo, ao ser substituído pelo nativo): a pessoa continua conectada.
+     */
+    fun adotarSessao(token: String, email: String?) {
+        if (!::app.isInitialized || token.isBlank() || logado) return
+        prefs().edit().putString("token", token).putString("email", email).apply()
+        mudar(estado.copy(email = email))
+        escopo.launch(semDerrubar) { sincronizar(forcar = true) }
+    }
+
     suspend fun sair() = withContext(Dispatchers.IO) {
         runCatching { api("POST", "/v1/sair") }
         prefs().edit().clear().apply()
