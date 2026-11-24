@@ -72,6 +72,9 @@
     <string name="celular_apagar">Apagar</string>
     <string name="celular_apagar_titulo">Apagar download?</string>
     <string name="celular_apagar_texto">%s sai do aparelho. Dá para baixar de novo depois.</string>
+    <string name="celular_cast">Transmitir</string>
+    <string name="celular_cast_indisponivel">O Chromecast precisa do Google Play Services neste aparelho.</string>
+    <string name="celular_cast_enviado">Tocando em %s</string>
     <plurals name="celular_canais">
         <item quantity="one">%d canal</item>
         <item quantity="other">%d canais</item>

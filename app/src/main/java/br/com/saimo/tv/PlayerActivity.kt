@@ -1397,6 +1397,17 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             }
         }
         botao(getString(R.string.player_audio_legenda), "faixas", R.drawable.ic_subtitles) { painelFaixas() }
+        // Chromecast (só no app de celular): manda o filme do ponto em que está.
+        if (Transmitir.disponivel) botao(getString(R.string.player_transmitir), "transmitir", R.drawable.ic_cast) {
+            val url = urlTocando ?: return@botao
+            if (url.startsWith("file:") || url.startsWith("content:")) {
+                Toast.makeText(this, R.string.player_transmitir_local, Toast.LENGTH_LONG).show(); return@botao
+            }
+            val p = player
+            Transmitir.acao?.invoke(this, Transmitir.Pedido(url, titulo.text.toString(), subtitulo.text?.toString(),
+                posicaoMs = p?.currentPosition ?: 0))
+            p?.pause()
+        }
         botao(getString(R.string.player_qualidade), "qualidade", R.drawable.ic_hd) { painelQualidade() }
         botao(getString(R.string.player_recomecar), "inicio", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
     }

@@ -304,6 +304,13 @@ class CelularPlayerActivity : AppCompatActivity() {
         fontes = icone(R.drawable.ic_swap, getString(R.string.opcoes_fontes)) { escolherFonte() }
         topo.addView(fontes)
         topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
+        if (br.com.saimo.tv.Transmitir.disponivel) topo.addView(icone(R.drawable.ic_cast, getString(R.string.celular_cast)) {
+            val canal = canais.getOrNull(indice) ?: return@icone
+            val f = canal.sources.getOrNull(fonte) ?: return@icone
+            br.com.saimo.tv.Transmitir.acao?.invoke(this, br.com.saimo.tv.Transmitir.Pedido(f.url, canal.name,
+                Epg.nowNext(canal.name)?.first?.title, canal.logo, aoVivo = true))
+            player.pause()
+        })
         controles.addView(topo)
 
         // Meio vazio (o vídeo); embaixo, canal anterior e seguinte.

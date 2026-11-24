@@ -484,4 +484,6 @@
     <string name="ml_adicionar">Adicionar</string>
     <string name="ml_baixando">Baixando a lista…</string>
     <string name="ml_celular_dica">Cole o link da sua lista M3U: só isso já basta. Usuário e senha são opcionais, para listas que pedem login. Dá para escrever pelo celular (Saimo Connect).</string>
+    <string name="player_transmitir">Transmitir</string>
+    <string name="player_transmitir_local">O arquivo baixado fica só neste aparelho: para ver na TV, transmita pela internet.</string>
 </resources>

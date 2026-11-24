@@ -143,6 +143,8 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
+    // Chromecast só no app de celular (o TV Box é a própria TV).
+    "celularImplementation"("com.google.android.gms:play-services-cast-framework:22.3.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20180813")
 }

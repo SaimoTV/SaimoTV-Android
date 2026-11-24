@@ -67,6 +67,7 @@ class CelularActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Chromecast.ligar(this)
         setContentView(montarTela())
         Favorites.load(this)
         carregar()
