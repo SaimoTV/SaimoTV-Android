@@ -98,7 +98,7 @@ class AjustesActivity : TelaComMenu() {
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adaptador
         // Recriada (ex.: depois de trocar o tamanho do texto): volta ao mesmo grupo.
-        savedInstanceState?.getString("ajustes.grupo")?.let { nome -> aberta = categorias().firstOrNull { it.nome == nome } }
+        savedInstanceState?.getString("ajustes.grupo")?.let { nome -> aberta = (categorias() + oQueMostrar()).firstOrNull { it.nome == nome } }
         posicaoDaCategoria = savedInstanceState?.getInt("ajustes.posGrupo", RecyclerView.NO_POSITION) ?: RecyclerView.NO_POSITION
         adaptador.linhas = linhas()
         focarQuandoPronto { lista.findViewHolderForAdapterPosition(if (aberta != null) 1 else 0)?.itemView }
@@ -155,7 +155,52 @@ class AjustesActivity : TelaComMenu() {
             // Conta Saimo (opcional): primeira opção, em destaque enquanto não há conta. No Kids não aparece.
             *(if (Kids.ativo()) emptyArray() else arrayOf<Linha>(
                 Opcao("Conta Saimo", { ContaTela.resumo() }, destaque = !Conta.logado) { ContaTela.abrir(this) { redesenhar() } })),
-        ) + categorias().map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } }
+        ) + (if (Kids.ativo()) emptyList() else listasAVista()) + Secao("Ajustes") + categorias().map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } }
+    }
+
+    /**
+     * As listas à vista, logo na primeira tela: cada uma com o que trouxe (canais,
+     * filmes, séries), tocar abre atualizar, desativar e remover. Antes ficavam num
+     * painel escondido dentro de "Listas e conteúdo".
+     */
+    private fun listasAVista(): List<Linha> {
+        val listas = MinhasListas.todas()
+        return buildList {
+            add(Secao("Minhas listas"))
+            listas.forEach { l ->
+                add(Opcao(l.nome, { (if (!l.ativa) "Desativada · " else "") + MinhasListasTela.detalheDe(l) }) {
+                    MinhasListasTela.abrirLista(this@AjustesActivity, l, ::pedirArquivo) { redesenhar() }
+                })
+            }
+            add(Opcao("Adicionar lista", { "Link M3U, usuário e senha, ou arquivo" }, destaque = listas.isEmpty()) {
+                MinhasListasTela.mostrar(this@AjustesActivity, ::pedirArquivo) { redesenhar() }
+            })
+            add(Opcao("Endereços das listas do Saimo", { Listas.resumo(this@AjustesActivity) }) {
+                ListasDialogo.mostrar(this@AjustesActivity) { redesenhar() }
+            })
+            add(Opcao("O que mostrar no On Demand", { resumoOnDemand() }) { abrirCategoria(oQueMostrar()) })
+        }
+    }
+
+    private fun resumoOnDemand(): String {
+        val on = OnDemandFiltro.ligadas(this)
+        val eventos = OnDemandFiltro.eventosVisiveis(this)
+        return if (OnDemandFiltro.tudoLigadoComEventos(this)) "Tudo ligado"
+        else if (on.isEmpty() && !eventos) "Nada ligado"
+        else (on.map { getString(it.rotulo) } + listOfNotNull("Eventos".takeIf { eventos })).joinToString(", ")
+    }
+
+    /** Um grupo com as sete categorias do On Demand: o que fica desligado some até da busca. */
+    private fun oQueMostrar() = Categoria("O que mostrar no On Demand", "Filmes, séries, novelinhas, eventos… o que ficar desligado some de tudo, até da busca", ::marcarOnDemand)
+
+    private fun marcarOnDemand(): List<Linha> = OnDemandFiltro.Cat.values().map { cat ->
+        Opcao(getString(cat.rotulo), { simNao(OnDemandFiltro.visivel(this, cat)) }) {
+            OnDemandFiltro.definir(this, cat, !OnDemandFiltro.visivel(this, cat)); redesenhar()
+        }
+    } + Opcao("Eventos (jogos ao vivo)", { simNao(OnDemandFiltro.eventosVisiveis(this)) }) {
+        OnDemandFiltro.definirEventos(this, !OnDemandFiltro.eventosVisiveis(this)); redesenhar()
+    } + Opcao("Ligar todas", { "" }) {
+        OnDemandFiltro.Cat.values().forEach { OnDemandFiltro.definir(this, it, true) }; OnDemandFiltro.definirEventos(this, true); redesenhar()
     }
 
     private fun abrirCategoria(c: Categoria) {
@@ -178,7 +223,7 @@ class AjustesActivity : TelaComMenu() {
         Categoria(getString(R.string.ajustes_reproducao), "Versão, próximo episódio, qualidade e atraso", ::reproducao),
         Categoria("Legendas", "Tamanho, cor, posição e fundo", ::legendas),
         Categoria("Aparência e acessibilidade", "Tamanho do texto, negrito, foco reforçado e brilho", ::aparencia),
-        Categoria("Listas e conteúdo", "Listas, Minhas listas e addons", ::conteudo),
+        Categoria("Addons e avisos", "Addons Stremio, Debrid e séries com episódio novo", ::conteudo),
         Categoria(getString(R.string.ajustes_geral), "Perfis, abrir em, timer, celular e estatísticas", ::geral),
         Categoria(getString(R.string.ajustes_sistema), "Atualização, recarregar e dados de uso", ::sistema),
         if (Kids.ativo()) null else Categoria("Controle parental", "Conteúdo adulto e senha", ::controleParental),
@@ -255,12 +300,6 @@ class AjustesActivity : TelaComMenu() {
     )
 
     private fun conteudo(): List<Linha> = listOf(
-        Opcao(getString(R.string.ajustes_listas), { Listas.resumo(this) }) {
-            ListasDialogo.mostrar(this) { redesenhar() }
-        },
-        Opcao(getString(R.string.ajustes_minhas_listas), { MinhasListas.resumo() }) {
-            MinhasListasTela.mostrar(this, ::pedirArquivo) { redesenhar() }
-        },
         Opcao(getString(R.string.ajustes_addons), { AddonsStore.resumo() }) {
             AddonsTela.abrir(this)
         },

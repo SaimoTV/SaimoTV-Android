@@ -7,11 +7,16 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -55,13 +60,22 @@ class NovelinhaPlayerActivity : ComponentActivity() {
     private lateinit var dica: TextView
     private lateinit var barra: ProgressBar
     private lateinit var topo: View
+    /** No celular: toque, deslizar, botões e lista de episódios (na TV segue o controle remoto). */
+    private val toque = BuildConfig.FLAVOR == "celular"
+    private var barraToque: SeekBar? = null
+    private var arrastando = false
+    private var iconePausa: ImageView? = null
     private val relogio = Handler(Looper.getMainLooper())
     private val esconder = Runnable { topo.animate().alpha(0f).setDuration(400).start() }
     private val acompanhar = object : Runnable {
         override fun run() {
             player?.let { p ->
                 val d = p.duration
-                if (d > 0) barra.progress = (p.currentPosition * 1000 / d).toInt()
+                if (d > 0) {
+                    val fr = (p.currentPosition * 1000 / d).toInt()
+                    barra.progress = fr
+                    if (!arrastando) barraToque?.progress = fr
+                }
                 Novelinhas.guardar(this@NovelinhaPlayerActivity, novelinha.id, p.currentMediaItemIndex + 1, p.currentPosition)
             }
             relogio.postDelayed(this, 1000)
@@ -107,7 +121,10 @@ class NovelinhaPlayerActivity : ComponentActivity() {
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
         }
         raiz.addView(barra, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (4 * d).toInt(), Gravity.BOTTOM))
+        if (toque) montarToque(raiz, video, d)
         setContentView(raiz)
+        // Celular: o título começa depois do botão de voltar (e abaixo da barra de status).
+        if (toque) (topo as LinearLayout).setPadding((64 * d).toInt(), (34 * d).toInt(), (32 * d).toInt(), (14 * d).toInt())
         titulo.text = novelinha.titulo
 
         val p = ExoPlayer.Builder(this).build()
@@ -119,6 +136,108 @@ class NovelinhaPlayerActivity : ComponentActivity() {
                 if (state == Player.STATE_ENDED) Novelinhas.guardar(this@NovelinhaPlayerActivity, novelinha.id, novelinha.episodios, 0)
             }
         })
+    }
+
+    // ---------- toque (celular) ----------
+
+    private fun proximo() { player?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }; mostrarEpisodio() }
+    private fun anterior() { player?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() else it.seekTo(0) }; mostrarEpisodio() }
+
+    private fun alternarPausa() {
+        val p = player ?: return
+        if (p.isPlaying) p.pause() else p.play()
+        iconePausa?.let { ic ->
+            ic.setImageResource(if (p.isPlaying) R.drawable.ic_play else R.drawable.ic_pause)
+            ic.animate().cancel(); ic.alpha = 1f; ic.animate().alpha(0f).setStartDelay(500).setDuration(400).start()
+        }
+        mostrarEpisodio()
+    }
+
+    /** Deslizar para cima: próximo episódio; para baixo: o anterior; toque: pausa. Botões e lista de episódios à direita. */
+    private fun montarToque(raiz: FrameLayout, video: PlayerView, d: Float) {
+        // Tela inteira, sem as barras do sistema: o vídeo é em pé.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { alternarPausa(); return true }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val dy = e2.y - (e1?.y ?: e2.y)
+                if (kotlin.math.abs(dy) > 90 * d && kotlin.math.abs(vy) > kotlin.math.abs(vx)) { if (dy < 0) proximo() else anterior(); return true }
+                return false
+            }
+        })
+        video.setOnTouchListener { _, ev -> gestos.onTouchEvent(ev); true }
+
+        fun botao(icone: Int, descricao: Int, acao: () -> Unit) = ImageView(this).apply {
+            setImageResource(icone); imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            contentDescription = getString(descricao)
+            val pad = (11 * d).toInt(); setPadding(pad, pad, pad, pad)
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x73000000) }
+            setOnClickListener { acao() }
+        }
+        val coluna = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val lado = (46 * d).toInt()
+        fun addB(v: View) = coluna.addView(v, LinearLayout.LayoutParams(lado, lado).apply { topMargin = (12 * d).toInt() })
+        addB(botao(R.drawable.ic_arrow_up, R.string.novelinhas_anterior) { anterior() })
+        addB(botao(R.drawable.ic_list, R.string.novelinhas_lista) { listaDeEpisodios() })
+        addB(botao(R.drawable.ic_arrow_down, R.string.novelinhas_proximo) { proximo() })
+        raiz.addView(coluna, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = (10 * d).toInt() })
+        // Voltar, no canto (o gesto do sistema fica escondido com a tela cheia).
+        raiz.addView(botao(R.drawable.ic_arrow_back, R.string.player_voltar) { finish() },
+            FrameLayout.LayoutParams(lado, lado, Gravity.TOP or Gravity.START).apply { leftMargin = (10 * d).toInt(); topMargin = (34 * d).toInt() })
+        // O ícone de pausa/tocar no meio, que aparece e some a cada toque.
+        iconePausa = ImageView(this).apply {
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE); alpha = 0f
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x66000000) }
+            val pad = (18 * d).toInt(); setPadding(pad, pad, pad, pad)
+        }
+        raiz.addView(iconePausa, FrameLayout.LayoutParams((84 * d).toInt(), (84 * d).toInt(), Gravity.CENTER))
+        // A barra de baixo, que se arrasta para andar no episódio.
+        barraToque = SeekBar(this).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x44FFFFFF)
+            setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, v: Int, usuario: Boolean) {}
+                override fun onStartTrackingTouch(sb: SeekBar) { arrastando = true }
+                override fun onStopTrackingTouch(sb: SeekBar) {
+                    arrastando = false
+                    player?.let { p -> val dur = p.duration; if (dur > 0) p.seekTo(dur * sb.progress / 1000) }
+                }
+            })
+        }
+        raiz.addView(barraToque, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (36 * d).toInt(), Gravity.BOTTOM).apply { bottomMargin = (10 * d).toInt() })
+        barra.visibility = View.GONE
+    }
+
+    /** Todos os episódios numa grade: tocar num leva a ele (o atual fica marcado). */
+    private fun listaDeEpisodios() {
+        val p = player ?: return
+        val d = resources.displayMetrics.density
+        val grade = GridLayout(this).apply { columnCount = 5; setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) }
+        lateinit var dialogo: android.app.AlertDialog
+        for (i in 1..novelinha.episodios) {
+            grade.addView(TextView(this).apply {
+                text = i.toString(); gravity = Gravity.CENTER; textSize = 16f
+                val atual = i == p.currentMediaItemIndex + 1
+                setTextColor(if (atual) Color.BLACK else Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 12 * d; setColor(if (atual) 0xFFFF7EB6.toInt() else 0x33FFFFFF) }
+                setOnClickListener { p.seekTo(i - 1, 0); p.play(); dialogo.dismiss(); mostrarEpisodio() }
+            }, GridLayout.LayoutParams().apply {
+                width = (54 * d).toInt(); height = (48 * d).toInt(); setMargins((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+            })
+        }
+        dialogo = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(getString(R.string.novelinhas_lista) + " · " + novelinha.titulo)
+            .setView(android.widget.ScrollView(this).apply { addView(grade) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun tocar() {
@@ -146,12 +265,8 @@ class NovelinhaPlayerActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val p = player ?: return super.onKeyDown(keyCode, event)
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_PAGE_DOWN -> {
-                if (p.hasNextMediaItem()) p.seekToNextMediaItem()
-            }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP -> {
-                if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem() else p.seekTo(0)
-            }
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_PAGE_DOWN -> proximo()
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP -> anterior()
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> {
                 if (p.isPlaying) p.pause() else p.play()
             }

@@ -12,3 +12,6 @@
     public static int d(...);
     public static int v(...);
 }
+
+# Celular: as rotas do app de celular são carregadas por nome (Rotas.iniciar).
+-keep class br.com.saimo.tv.celular.RotasDoCelular { public static ** INSTANCE; }

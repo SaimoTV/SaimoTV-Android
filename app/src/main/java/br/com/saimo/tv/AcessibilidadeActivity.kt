@@ -38,7 +38,7 @@ class AcessibilidadeActivity : TelaComMenu() {
         opcoes = findViewById(R.id.acessOpcoes)
         previa = findViewById(R.id.acessPrevia)
 
-        linha("Tamanho do texto", { TamanhoDaTela.nomes[rascunho.nivel] + "  ·  OK troca" }) {
+        linha("Tamanho do texto", { TamanhoDaTela.nomes[rascunho.nivel] + if (BuildConfig.FLAVOR == "celular") "  ·  toque para trocar" else "  ·  OK troca" }) {
             rascunho = rascunho.copy(nivel = (rascunho.nivel + 1) % TamanhoDaTela.escalas.size)
         }
         if (TamanhoDaTela.negritoDisponivel) {
@@ -46,7 +46,7 @@ class AcessibilidadeActivity : TelaComMenu() {
                 rascunho = rascunho.copy(negrito = !rascunho.negrito)
             }
         }
-        linha("Foco reforçado", { simNao(rascunho.focoForte) + "  ·  contorno amarelo onde o controle está" }) {
+        linha("Foco reforçado", { simNao(rascunho.focoForte) + (if (BuildConfig.FLAVOR == "celular") "  ·  contorno amarelo no que está selecionado" else "  ·  contorno amarelo onde o controle está") }) {
             rascunho = rascunho.copy(focoForte = !rascunho.focoForte)
         }
         linha("Aplicar", { if (rascunho == aplicado) "Nada mudou ainda" else "Leva estas escolhas para o app inteiro" }) {
@@ -110,7 +110,7 @@ class AcessibilidadeActivity : TelaComMenu() {
             cartoes.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (16 * d).toInt() })
         }
         previa.addView(cartoes)
-        previa.addView(texto("OK abre · segure OK para favoritar · VOLTAR vai ao menu", 16f, 0xB3FFFFFF.toInt()).apply {
+        previa.addView(texto(if (BuildConfig.FLAVOR == "celular") "Toque para abrir · segure para favoritar" else "OK abre · segure OK para favoritar · VOLTAR vai ao menu", 16f, 0xB3FFFFFF.toInt()).apply {
             setPadding(0, (14 * d).toInt(), 0, 0); gravity = Gravity.START
         })
     }

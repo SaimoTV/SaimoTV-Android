@@ -66,6 +66,24 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         resultados.adapter = adaptador
         montarTeclado()
         intent.getStringExtra(TERMO)?.let { digitado.append(it) }
+        // Celular: o campo é de verdade (teclado do aparelho); cada mudança busca.
+        (campo as? android.widget.EditText)?.let { e ->
+            e.setText(digitado); e.setSelection(e.text.length)
+            e.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    val novo = s?.toString().orEmpty()
+                    if (novo == digitado.toString()) return
+                    digitado.clear(); digitado.append(novo.take(40)); atualizar()
+                }
+            })
+            e.setOnEditorActionListener { v, _, _ ->
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); true
+            }
+            if (digitado.isEmpty()) e.post { e.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
+        }
 
         findViewById<View>(R.id.buscaVoltarTecladoDica)?.setOnClickListener {
             expandirTeclado()
@@ -197,7 +215,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     }
 
     private fun minimizarTeclado() {
-        if (tecladoMinimizado) return
+        if (tecladoMinimizado || BuildConfig.FLAVOR == "celular") return
         tecladoMinimizado = true
         val raiz = findViewById<android.view.ViewGroup>(R.id.buscaRaiz)
         if (raiz != null) {
@@ -336,7 +354,9 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
      * cinquenta mil títulos travaria um TV Box — e cancela a anterior.
      */
     private fun atualizar(imediato: Boolean = false) {
-        campo.text = digitado
+        val e = campo as? android.widget.EditText
+        if (e == null) campo.text = digitado
+        else if (e.text.toString() != digitado.toString()) { e.setText(digitado); e.setSelection(e.text.length) }
         atualizarMiniHeader()
         trabalho?.cancel()
         val termo = digitado.toString().trim()
@@ -372,7 +392,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
             // Lançamentos, catálogos de addons e TMDB: busca fora do catálogo local
             if (termo.length >= 3) {
                 delay(300)
-                val addonsTitulos = AddonsService.buscarCatalogos(termo)
+                val addonsTitulos = AddonsService.buscarCatalogos(termo).filter { OnDemandFiltro.permite(this@BuscaActivity, it.titulo, it.paraAlvo().serie) }
                 if (addonsTitulos.isNotEmpty() && digitado.toString().trim() == termo) {
                     filas += Inicio.Fila("Nos Addons", addonsTitulos.map { item ->
                         val alvo = item.paraAlvo()
@@ -391,7 +411,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
                     mostrar(filas, termo)
                 }
 
-                val tmdbTitulos = Detalhes.buscarTitulos(termo)
+                val tmdbTitulos = Detalhes.buscarTitulos(termo).filter { OnDemandFiltro.permite(this@BuscaActivity, it.titulo, it.serie) }
                 if (tmdbTitulos.isNotEmpty() && digitado.toString().trim() == termo) {
                     val conhecidosIds = achados.mapNotNull { Generos.id(it.nomeCompleto, it.serie) ?: Generos.id(it.titulo, it.serie) }.toSet()
                     val novos = tmdbTitulos.filter { it.tmdbId !in conhecidosIds }

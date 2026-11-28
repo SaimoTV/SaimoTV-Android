@@ -41,7 +41,7 @@ open class PaginaActivity : TelaComMenu() {
         fun abrir(context: Context, tipo: String) = context.startActivity(intent(context, tipo))
 
         /// Os gêneros mais procurados primeiro; o resto entra depois, em ordem.
-        private val ORDEM_GENEROS = listOf(
+        val ORDEM_GENEROS = listOf(
             "Ação", "Comédia", "Drama", "Terror", "Thriller", "Suspense", "Ficção científica",
             "Animação", "Romance", "Aventura", "Crime", "Família", "Fantasia", "Mistério",
             "Documentário", "Guerra", "Faroeste", "História", "Música", "Action & Adventure",
@@ -363,7 +363,7 @@ open class PaginaActivity : TelaComMenu() {
             GradeActivity.DORAMAS to comAcervo(GradeActivity.DORAMAS, CategoriasVod.DORAMA, entradas),
             GradeActivity.NOVELAS to entradas.count { CategoriasVod.tem(it.achado.titulo, it.serie, CategoriasVod.NOVELA) },
             GradeActivity.KIDS to entradas.count { CategoriasVod.tem(it.achado.titulo, it.serie, CategoriasVod.KIDS) },
-            GradeActivity.NOVELINHAS to Novelinhas.lista.size,
+            GradeActivity.NOVELINHAS to if (Novelinhas.visivel(this)) Novelinhas.lista.size else 0,
         )
     }
 
@@ -388,6 +388,8 @@ open class PaginaActivity : TelaComMenu() {
             Triple(GradeActivity.NOVELINHAS, R.string.vod_novelinhas, R.string.ondemand_novelinhas_sobre),
             Triple(GradeActivity.KIDS, R.string.vod_kids, R.string.ondemand_kids_sobre),
         ).filter { (t, _, _) ->
+            // Desligada em "O que mostrar": não ganha cartão.
+            if (OnDemandFiltro.Cat.values().firstOrNull { it.chave == t }?.let { OnDemandFiltro.visivel(this, it) } == false) return@filter false
             // Categoria vazia (lista sem o arquivo dela) não ganha cartão.
             t in listOf(GradeActivity.FILMES, GradeActivity.SERIES, GradeActivity.ANIMES, GradeActivity.DORAMAS) ||
                 (contagens[t] ?: 0) > 0

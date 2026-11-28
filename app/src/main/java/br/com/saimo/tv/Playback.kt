@@ -120,13 +120,13 @@ object Playback {
             val jsonStr = fastMatch.groupValues[1]
             val obj = org.json.JSONObject(jsonStr)
             launchTicket = if (versao.equals("leg", ignoreCase = true)) {
-                obj.optString("legendado").takeIf { it.isNotBlank() } ?: obj.optString("default")
+                obj.optString("legendado")
             } else {
                 obj.optString("default").takeIf { it.isNotBlank() } ?: obj.optString("legendado")
             }
         }
 
-        if (launchTicket.isBlank()) {
+        if (launchTicket.isBlank() && !versao.equals("leg", ignoreCase = true)) {
             val ticketMatch = Regex("""playbackResolveTicket\s*=\s*"([^"]+)"""").find(html)
             if (ticketMatch != null) {
                 launchTicket = ticketMatch.groupValues[1]

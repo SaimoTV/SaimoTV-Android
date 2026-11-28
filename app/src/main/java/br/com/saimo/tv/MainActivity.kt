@@ -200,6 +200,17 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
     private var semCanais = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Rotas.canal != null) {
+            // Celular: o canal abre no player de celular (finish no onCreate: só o onDestroy roda).
+            semCanais = true
+            super.onCreate(savedInstanceState)
+            val rUrl = intent.getStringExtra(EXTRA_RADIO_URL)
+            val rNome = intent.getStringExtra(EXTRA_RADIO_NOME)
+            val radio = Rotas.radio
+            if (rUrl != null && radio != null) { radio(this, rNome ?: "", rUrl); finish(); overridePendingTransition(0, 0) }
+            else Rotas.desviarCanal(this, intent.getStringExtra(EXTRA_CANAL))
+            return
+        }
         lifecycleScope.launch {
             val novas = runCatching { NovosEpisodios.verificar(applicationContext) }.getOrDefault(emptyList())
             if (novas.isNotEmpty()) {

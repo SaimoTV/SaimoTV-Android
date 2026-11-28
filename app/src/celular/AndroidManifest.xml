@@ -24,11 +24,29 @@
             android:name=".celular.RemotoActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.Saimo.Celular" />
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Saimo.Celular.Gaveta" />
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="br.com.saimo.tv.celular.OpcoesDoCast" />
         <!-- A abertura da TV não é a porta de entrada aqui. -->
+        <!-- Telas da TV Box abertas no celular: em pé (com os layouts de res/layout do celular). -->
+        <activity android:name="br.com.saimo.tv.NovelinhaPlayerActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.AjustesActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.GradeActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.AcessibilidadeActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.PaginaActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.NovelinhasActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.BuscaActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.AtorActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.GuideActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.AddonsTela" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.EventosActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.RadiosActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.DoacaoActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.PerfisActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+        <activity android:name="br.com.saimo.tv.SemListaActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
+
         <activity android:name=".EscolhaActivity" tools:node="merge">
             <intent-filter tools:node="removeAll" />
         </activity>
@@ -53,6 +71,54 @@
 
         <activity
             android:name=".celular.CelularFichaActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Saimo.Celular" />
+
+        <!-- Conta: também abre pelo QR da TV (saimo://conectar?c=… ou o site …/conectar?c=…). -->
+        <activity
+            android:name=".celular.CelularContaActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Saimo.Celular">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="saimo" android:host="conectar" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="saimo-tv.com.br" android:pathPrefix="/conectar" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".celular.CelularRadioActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Saimo.Celular" />
+
+        <!-- Android Auto (qualquer carro com Android Auto): o Saimo como app de áudio. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+
+        <!-- Rádios: som em segundo plano com a sessão de mídia (notificação, tela de bloqueio, fone). -->
+        <service
+            android:name=".celular.RadioServico"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".celular.CelularEventosActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Saimo.Celular" />

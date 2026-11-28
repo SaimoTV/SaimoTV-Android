@@ -81,12 +81,29 @@ object Painel {
         lista.adapter = adaptador
         // Nas telas de vídeo o painel é mais estreito: o vídeo, ao lado, fica maior.
         val largura = if (activity is Ouvinte) LARGURA_COM_VIDEO_DP else LARGURA_DP
-        dialogo.setContentView(vista, ViewGroup.LayoutParams(
-            (largura * activity.resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
+        // Celular em pé: o painel sobe de baixo, na largura toda (deitado, fica ao lado como na TV).
+        val folha = BuildConfig.FLAVOR == "celular" &&
+            activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        dialogo.setContentView(vista, if (folha) ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            else ViewGroup.LayoutParams((largura * activity.resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
+        if (folha) {
+            lista.layoutParams = lista.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            vista.background = android.graphics.drawable.GradientDrawable().apply {
+                val r = 24 * activity.resources.displayMetrics.density
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(0xF7111722.toInt())
+            }
+            val d = activity.resources.displayMetrics.density
+            vista.setPadding((20 * d).toInt(), (22 * d).toInt(), (20 * d).toInt(), (24 * d).toInt())
+            // Lista comprida não passa de 70% da tela.
+            vista.post {
+                val max = (activity.resources.displayMetrics.heightPixels * 0.7f).toInt()
+                if (lista.height > max) lista.layoutParams = lista.layoutParams.apply { height = max }
+            }
+        }
         dialogo.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setGravity(Gravity.END)
+            if (folha) { setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); setGravity(Gravity.BOTTOM) }
+            else { setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT); setGravity(Gravity.END) }
             if (activity is Ouvinte) {
                 clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             } else {
@@ -95,7 +112,7 @@ object Painel {
             }
             setWindowAnimations(android.R.style.Animation_Translucent)
         }
-        if (Vr.ativo) dialogo.setCanceledOnTouchOutside(true)
+        if (Vr.ativo || folha) dialogo.setCanceledOnTouchOutside(true)
         dialogo.setOnDismissListener {
             if (dialogAtivo == dialogo) dialogAtivo = null
             aoFechar?.invoke()

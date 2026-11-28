@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto: o Saimo aparece no carro como app de áudio (rádios e o som dos canais favoritos). -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

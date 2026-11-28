@@ -126,7 +126,7 @@ class GradeActivity : TelaComMenu() {
             else -> R.string.vod_filmes
         })
         val colunas = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - 140) / 150)
-            .toInt().coerceIn(4, 8)
+            .toInt().coerceIn(if (BuildConfig.FLAVOR == "celular") 3 else 4, 8)
         this.colunas = colunas
         capas.layoutManager = GridLayoutManager(this, colunas)
         capas.adapter = adaptador

@@ -32,6 +32,7 @@ android {
     }
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "br.com.saimo.tv"
         // Android 6: o mínimo do Media3 e das bibliotecas androidx atuais.
         // Até a 2.0.2 era o 5 (21); quem ainda tem Android 5 fica na 2.0.2.
@@ -146,6 +147,9 @@ dependencies {
     // Chromecast só no app de celular (o TV Box é a própria TV).
     "celularImplementation"("com.google.android.gms:play-services-cast-framework:22.3.1")
     testImplementation("junit:junit:4.13.2")
+    // Teste do catálogo do carro (Android Auto) no emulador: connectedCelularDebugAndroidTest.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.json:json:20180813")
 }
 

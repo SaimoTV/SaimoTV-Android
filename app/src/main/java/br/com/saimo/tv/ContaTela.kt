@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 object ContaTela {
 
     fun abrir(activity: Activity, aoMudar: () -> Unit) {
+        Rotas.conta?.let { it(activity); return }
         if (Conta.logado) mostrarLogado(activity, aoMudar) else mostrarQr(activity, aoMudar)
     }
 
@@ -39,7 +40,7 @@ object ContaTela {
         }
     }
 
-    fun resumo(): String = if (!Conta.logado) "Entrar pelo celular (QR)" else {
+    fun resumo(): String = if (!Conta.logado) (if (Rotas.conta != null) "Entrar com e-mail e senha" else "Entrar pelo celular (QR)") else {
         val e = Conta.estado
         "${e.email ?: "Conta Saimo"} · ${e.erro ?: quando(e.sincronizadaEm)}"
     }
@@ -239,7 +240,7 @@ object ContaTela {
         coluna.addView(texto("Sem conta, tudo continua só nesta TV. Voltar fecha.", 13f, 0xFF6B7280.toInt()).apply { setPadding(0, dp(18), 0, 0) })
         raiz.addView(coluna, LinearLayout.LayoutParams(dp(560), ViewGroup.LayoutParams.WRAP_CONTENT))
         dialogo.setContentView(raiz, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        dialogo.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialogo.window?.setLayout(Rotas.larguraDoDialogo(activity), ViewGroup.LayoutParams.WRAP_CONTENT)
 
         var tarefa: Job? = null
         dialogo.setOnDismissListener { tarefa?.cancel() }

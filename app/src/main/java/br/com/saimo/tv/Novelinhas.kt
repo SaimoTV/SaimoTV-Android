@@ -29,7 +29,11 @@ object Novelinhas {
 
     fun porId(id: String): Novelinha? = lista.firstOrNull { it.id == id }
 
+    /** Novelinhas desligadas em "O que mostrar": nada delas aparece. */
+    fun visivel(context: Context) = OnDemandFiltro.visivel(context, OnDemandFiltro.Cat.NOVELINHAS)
+
     suspend fun carregar(context: Context): List<Novelinha> = withContext(Dispatchers.IO) {
+        if (!visivel(context)) return@withContext emptyList()
         if (lista.isNotEmpty()) return@withContext lista
         val texto = Vod.texto(context, "novelinhas.txt") ?: return@withContext emptyList()
         var b = ""

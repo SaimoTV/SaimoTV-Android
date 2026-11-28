@@ -30,7 +30,15 @@ internal data class Poster(
 )
 
 /** Uma fileira com título e capas na horizontal. */
-internal data class Fileira(val titulo: String, val itens: List<Poster>, val acaoTitulo: (() -> Unit)? = null)
+internal data class Fileira(val titulo: String, val itens: List<Poster>, val acaoTitulo: (() -> Unit)? = null,
+    /** O destaque do topo, como na TV Box: cartões largos com a imagem do título ao fundo. */
+    val heroi: Boolean = false,
+    /** Fileira de categorias (cartões coloridos com capas), como no On Demand da TV Box. */
+    val categorias: List<Categoria>? = null)
+
+/** Um cartão de categoria: nome, ícone, cor e até três capas em leque. */
+internal data class Categoria(val nome: String, val icone: Int, val cor: Int, val capas: List<String>,
+                              val detalhe: String? = null, val aoTocar: () -> Unit = {})
 
 /**
  * Capas na horizontal. Sem capa no catálogo, procura no TMDB pelo nome (uma vez
@@ -128,10 +136,41 @@ internal class FileirasAdapter(
 
     fun mostrar(novas: List<Fileira>) { fileiras = novas; notifyDataSetChanged() }
 
-    class Holder(raiz: View, val titulo: TextView, val mais: TextView, val lista: RecyclerView, val adapter: CapasAdapter) : RecyclerView.ViewHolder(raiz)
+    class Holder(raiz: View, val titulo: TextView, val mais: TextView, val lista: RecyclerView, val adapter: CapasAdapter) : RecyclerView.ViewHolder(raiz) {
+        var heroi: HeroiAdapter? = null
+        var cats: CategoriasAdapter? = null
+    }
+
+    override fun getItemViewType(position: Int) = when { fileiras[position].heroi -> 1; fileiras[position].categorias != null -> 2; else -> 0 }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val c = parent.context
+        if (viewType == 1) {
+            val lista = RecyclerView(c).apply {
+                layoutManager = LinearLayoutManager(c, LinearLayoutManager.HORIZONTAL, false)
+                clipToPadding = false
+                setPadding(Ui.dp(c, 12f), Ui.dp(c, 6f), Ui.dp(c, 12f), Ui.dp(c, 4f))
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                androidx.recyclerview.widget.PagerSnapHelper().attachToRecyclerView(this)
+            }
+            val heroi = HeroiAdapter(escopo, aoTocar)
+            lista.adapter = heroi
+            return Holder(lista, Ui.texto(c, 1f), Ui.texto(c, 1f), lista, CapasAdapter(escopo, aoTocar = aoTocar)).also { it.heroi = heroi }
+        }
+        if (viewType == 2) {
+            val raiz = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Ui.dp(c, 10f), 0, Ui.dp(c, 4f))
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
+            val titulo = Ui.texto(c, 17f, negrito = true).apply { setPadding(Ui.dp(c, 16f), 0, 0, Ui.dp(c, 8f)) }
+            raiz.addView(titulo)
+            val lista = RecyclerView(c).apply {
+                layoutManager = LinearLayoutManager(c, LinearLayoutManager.HORIZONTAL, false)
+                clipToPadding = false; setPadding(Ui.dp(c, 12f), 0, Ui.dp(c, 12f), 0)
+            }
+            val cats = CategoriasAdapter()
+            lista.adapter = cats
+            raiz.addView(lista)
+            return Holder(raiz, titulo, Ui.texto(c, 1f), lista, CapasAdapter(escopo, aoTocar = aoTocar)).also { it.cats = cats }
+        }
         val raiz = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -165,6 +204,8 @@ internal class FileirasAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val f = fileiras[position]
+        holder.heroi?.let { it.mostrar(f.itens); return }
+        holder.cats?.let { holder.titulo.text = f.titulo; it.mostrar(f.categorias.orEmpty()); return }
         holder.titulo.text = f.titulo
         holder.mais.visibility = if (f.acaoTitulo != null) View.VISIBLE else View.GONE
         holder.mais.setOnClickListener { f.acaoTitulo?.invoke() }
@@ -173,6 +214,111 @@ internal class FileirasAdapter(
     }
 
     override fun getItemCount() = fileiras.size
+}
+
+/**
+ * O destaque do topo (TV Box): cartões largos, um por vez na tela, com a imagem
+ * larga do título (TMDB) ao fundo, o nome, o ano e os gêneros, e a sinopse.
+ */
+internal class HeroiAdapter(
+    private val escopo: LifecycleCoroutineScope,
+    private val aoTocar: (Poster) -> Unit,
+) : RecyclerView.Adapter<HeroiAdapter.H>() {
+    private var itens: List<Poster> = emptyList()
+    fun mostrar(novos: List<Poster>) { itens = novos; notifyDataSetChanged() }
+
+    class H(raiz: View, val fundo: ImageView, val titulo: TextView, val meta: TextView, val sinopse: TextView) : RecyclerView.ViewHolder(raiz) {
+        var tarefa: kotlinx.coroutines.Job? = null
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): H {
+        val c = parent.context
+        val largura = (c.resources.displayMetrics.widthPixels - Ui.dp(c, 36f))
+        val raiz = FrameLayout(c).apply {
+            layoutParams = RecyclerView.LayoutParams(largura, (largura * 0.62f).toInt()).apply { marginStart = Ui.dp(c, 4f); marginEnd = Ui.dp(c, 4f) }
+            background = Ui.fundo(Ui.CARTAO_FORTE, 18f, c); clipToOutline = true
+            Ui.tocavel(this)
+        }
+        val fundo = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        raiz.addView(fundo, FrameLayout.LayoutParams(-1, -1))
+        raiz.addView(View(c).apply {
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x00000000, 0x330B0E14, 0xE60B0E14.toInt()))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val textos = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(c, 16f), 0, Ui.dp(c, 16f), Ui.dp(c, 14f))
+        }
+        val titulo = Ui.texto(c, 22f, negrito = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val meta = Ui.texto(c, 13f, Ui.ACENTO, negrito = true).apply { maxLines = 1; setPadding(0, Ui.dp(c, 3f), 0, 0) }
+        val sinopse = Ui.texto(c, 13f, 0xD9FFFFFF.toInt()).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, Ui.dp(c, 4f), 0, 0) }
+        textos.addView(titulo); textos.addView(meta); textos.addView(sinopse)
+        raiz.addView(textos, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        return H(raiz, fundo, titulo, meta, sinopse)
+    }
+
+    override fun onBindViewHolder(h: H, position: Int) {
+        val p = itens[position]
+        h.titulo.text = p.titulo
+        h.meta.text = listOfNotNull(p.detalhe, h.itemView.context.getString(if (p.alvo.serie) br.com.saimo.tv.R.string.vod_series else br.com.saimo.tv.R.string.vod_filmes)).joinToString("  ·  ")
+        h.sinopse.text = ""
+        h.fundo.load(p.capa) { crossfade(true) }
+        h.itemView.setOnClickListener { aoTocar(p) }
+        h.tarefa?.cancel()
+        h.tarefa = escopo.launch(semDerrubar) {
+            val f = br.com.saimo.tv.Detalhes.de(p.alvo.titulo, p.alvo.serie, p.alvo.tmdbId.takeIf { it > 0 }) ?: return@launch
+            if (h.bindingAdapterPosition != position) return@launch
+            f.fundo?.let { h.fundo.load(it) { crossfade(true) } }
+            h.sinopse.text = f.sinopse
+            val ano = f.ano.ifBlank { p.detalhe.orEmpty() }
+            h.meta.text = (listOf(ano) + f.generos.take(2)).filter { it.isNotBlank() }.joinToString("  ·  ")
+                .ifBlank { h.meta.text.toString() }
+        }
+    }
+
+    override fun getItemCount() = itens.size
+}
+
+/** Cartões de categoria, como os do On Demand da TV Box: cor, ícone, nome e capas em leque. */
+internal class CategoriasAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private var itens: List<Categoria> = emptyList()
+    fun mostrar(novos: List<Categoria>) { itens = novos; notifyDataSetChanged() }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+        object : RecyclerView.ViewHolder(FrameLayout(parent.context).apply {
+            layoutParams = RecyclerView.LayoutParams(Ui.dp(context, 168f), Ui.dp(context, 104f)).apply { marginStart = Ui.dp(context, 4f); marginEnd = Ui.dp(context, 4f) }
+            clipToOutline = true
+            Ui.tocavel(this)
+        }) {}
+
+    override fun onBindViewHolder(h: RecyclerView.ViewHolder, position: Int) {
+        val cat = itens[position]
+        val v = h.itemView as FrameLayout
+        val c = v.context
+        v.removeAllViews()
+        v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf((cat.cor and 0x00FFFFFF) or 0x66000000, 0xE6121824.toInt())).apply { cornerRadius = Ui.dp(c, 16f).toFloat(); setStroke(Ui.dp(c, 1f), (cat.cor and 0x00FFFFFF) or 0x80000000.toInt()) }
+        // Capas em leque, à direita.
+        cat.capas.take(3).forEachIndexed { i, url ->
+            v.addView(ImageView(c).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                background = Ui.fundo(Ui.CARTAO_FORTE, 8f, c)
+                rotation = (i - 1) * 9f; elevation = Ui.dp(c, (2 + i).toFloat()).toFloat()
+                load(url) { crossfade(true) }
+            }, FrameLayout.LayoutParams(Ui.dp(c, 46f), Ui.dp(c, 68f), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = Ui.dp(c, (8 + (2 - i) * 18).toFloat()) })
+        }
+        v.addView(LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM
+            setPadding(Ui.dp(c, 12f), Ui.dp(c, 10f), Ui.dp(c, 8f), Ui.dp(c, 10f))
+            addView(ImageView(c).apply { setImageResource(cat.icone); imageTintList = Ui.tingir(cat.cor) }, LinearLayout.LayoutParams(Ui.dp(c, 24f), Ui.dp(c, 24f)))
+            addView(View(c), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(Ui.texto(c, 16f, negrito = true).apply { text = cat.nome; setShadowLayer(6f, 0f, 1f, 0xCC000000.toInt()) })
+            cat.detalhe?.let { addView(Ui.texto(c, 11f, cat.cor, negrito = true).apply { text = it }) }
+        }, FrameLayout.LayoutParams(-1, -1))
+        v.setOnClickListener { cat.aoTocar() }
+    }
+
+    override fun getItemCount() = itens.size
 }
 
 internal fun Context.abrirFicha(alvo: Alvo) {

@@ -46,7 +46,7 @@ object MinhasListasTela {
             subtitulo = activity.getString(R.string.ml_texto))
     }
 
-    private fun detalheDe(l: MinhasListas.Lista): String {
+    fun detalheDe(l: MinhasListas.Lista): String {
         val n = if (l.canais == 1) "1 canal" else "${l.canais} canais"
         return "$n · ${MinhasListas.quando(l)}" + if (l.ativa) "" else " · desativada"
     }
@@ -56,7 +56,7 @@ object MinhasListasTela {
         mostrar(activity, escolherArquivo, aoMudar)
     }
 
-    private fun abrirLista(activity: Activity, l: MinhasListas.Lista, escolherArquivo: (String?) -> Unit, aoMudar: () -> Unit) {
+    fun abrirLista(activity: Activity, l: MinhasListas.Lista, escolherArquivo: (String?) -> Unit, aoMudar: () -> Unit) {
         Painel.mostrar(activity, l.nome, listOf(
             Painel.Item("Atualizar", if (l.link == null) "Escolha o arquivo de novo" else null, icone = R.drawable.ic_replay) {
                 if (l.link == null) { escolherArquivo(l.id); return@Item }
@@ -228,7 +228,7 @@ object MinhasListasTela {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         dialogo.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(Rotas.larguraDoDialogo(activity), ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.CENTER)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(0.6f)

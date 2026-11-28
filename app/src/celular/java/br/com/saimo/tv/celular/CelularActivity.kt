@@ -57,6 +57,7 @@ class CelularActivity : AppCompatActivity() {
     private lateinit var vazio: LinearLayout
     private lateinit var carregando: ProgressBar
 
+    private val prateleira by lazy { PrateleiraEventos(this) }
     private val canais = CanaisAdapter()
     private val pilulas = SecoesAdapter()
 
@@ -85,14 +86,19 @@ class CelularActivity : AppCompatActivity() {
 
     private var primeiraVez = true
 
+    /** Voltar dentro de uma série aberta nos Downloads fecha a série, não o app. */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (abaAtual == 2 && abaDownloads.voltar()) return; super.onBackPressed() }
+
     override fun onResume() {
         super.onResume()
         // Voltou do player ou dos Ajustes: favoritos e listas podem ter mudado.
         if (primeiraVez) { primeiraVez = false; return }
         mostrar()
+        prateleira.atualizar()
         when (abaAtual) {
-            1 -> abaFilmes.aoAbrir()
-            2 -> abaSeries.aoAbrir()
+            1 -> abaOnDemand.aoAbrir()
+            2 -> abaDownloads.aoAbrir()
             3 -> abaFavoritos.aoAbrir()
             4 -> abaMais.aoAbrir()
         }
@@ -124,10 +130,11 @@ class CelularActivity : AppCompatActivity() {
             }
             carregando.visibility = View.GONE
             Epg.load(this@CelularActivity) { runOnUiThread { canais.notifyDataSetChanged() } }
+            prateleira.atualizar()
         }
-        // O "agora" do guia anda: a lista se atualiza a cada minuto.
+        // O "agora" do guia anda: a lista se atualiza a cada minuto (e os jogos ao vivo).
         lifecycleScope.launch(semDerrubar) {
-            while (true) { delay(60_000); canais.notifyDataSetChanged() }
+            while (true) { delay(60_000); canais.notifyDataSetChanged(); prateleira.atualizar() }
         }
     }
 
@@ -183,6 +190,7 @@ class CelularActivity : AppCompatActivity() {
         contagem = Ui.texto(this, 13f, Ui.SECUNDARIO)
         titulos.addView(contagem)
         topo.addView(titulos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topo.addView(BotaoApoie.criar(this))
         topo.addView(botaoIcone(R.drawable.ic_settings, getString(R.string.celular_ajustes)) {
             startActivity(Intent(this, AjustesActivity::class.java))
         })
@@ -208,6 +216,9 @@ class CelularActivity : AppCompatActivity() {
         raiz.addView(busca, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(Ui.dp(this@CelularActivity, 16f), Ui.dp(this@CelularActivity, 6f), Ui.dp(this@CelularActivity, 16f), Ui.dp(this@CelularActivity, 8f))
         })
+
+        // Os jogos que passam agora, direto na aba (antes só dentro de Mais > Eventos).
+        raiz.addView(prateleira.vista)
 
         secoes = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
@@ -244,8 +255,8 @@ class CelularActivity : AppCompatActivity() {
     private lateinit var conteudo: FrameLayout
     private lateinit var barraAbas: LinearLayout
     private val abaTv by lazy { montarAbaTv() }
-    private val abaFilmes by lazy { AbaVod(this, serie = false) }
-    private val abaSeries by lazy { AbaVod(this, serie = true) }
+    private val abaOnDemand by lazy { AbaVod(this) }
+    private val abaDownloads by lazy { AbaDownloads(this, comVoltar = false) }
     private val abaFavoritos by lazy { AbaFavoritos(this) }
     private val abaMais by lazy { AbaMais(this, ::pedirArquivo) }
     private var abaAtual = -1
@@ -253,7 +264,7 @@ class CelularActivity : AppCompatActivity() {
     private fun montarTela(): View {
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.FUNDO)
+            background = Ui.fundoDaTela(context)
         }
         ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
             val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -269,8 +280,8 @@ class CelularActivity : AppCompatActivity() {
         }
         listOf(
             R.drawable.ic_live_tv to R.string.celular_aba_tv,
-            R.drawable.ic_movie to R.string.vod_filmes,
-            R.drawable.ic_episodes to R.string.vod_series,
+            R.drawable.ic_movie to R.string.menu_on_demand,
+            R.drawable.ic_arrow_down to R.string.celular_downloads,
             R.drawable.ic_star to R.string.celular_favoritos,
             R.drawable.ic_more to R.string.celular_mais,
         ).forEachIndexed { i, (icone, nome) ->
@@ -286,17 +297,33 @@ class CelularActivity : AppCompatActivity() {
         }
         raiz.addView(barraAbas)
         trocarAba(0)
-        return raiz
+        // O botão do controle da TV flutua sobre as abas enquanto há TV conectada.
+        val camada = FrameLayout(this)
+        camada.addView(raiz)
+        botaoControle = BotaoControle(this)
+        camada.addView(botaoControle, FrameLayout.LayoutParams(Ui.dp(this, 58f), Ui.dp(this, 58f), Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = Ui.dp(this@CelularActivity, 18f); bottomMargin = Ui.dp(this@CelularActivity, 96f)
+        })
+        return camada
     }
+
+    private var botaoControle: BotaoControle? = null
+    private val ouvinteConnect = object : ConnectCliente.Ouvinte {
+        override fun aoMudar() { botaoControle?.atualizar() }
+    }
+
+    override fun onStart() { super.onStart(); ConnectCliente.assinar(ouvinteConnect); botaoControle?.atualizar() }
+    override fun onStop() { super.onStop(); ConnectCliente.cancelar(ouvinteConnect) }
 
     private fun trocarAba(i: Int) {
         if (i == abaAtual) return
+        if (abaAtual == 2) abaDownloads.aoSair()
         abaAtual = i
         conteudo.removeAllViews()
         val vista = when (i) {
             0 -> abaTv
-            1 -> abaFilmes.vista.also { abaFilmes.aoAbrir() }
-            2 -> abaSeries.vista.also { abaSeries.aoAbrir() }
+            1 -> abaOnDemand.vista.also { abaOnDemand.aoAbrir() }
+            2 -> abaDownloads.vista.also { abaDownloads.aoAbrir() }
             3 -> abaFavoritos.vista.also { abaFavoritos.aoAbrir() }
             else -> abaMais.vista.also { abaMais.aoAbrir() }
         }
@@ -417,6 +444,7 @@ class CelularActivity : AppCompatActivity() {
             val agora: TextView = raiz.findViewWithTag("agora")
             val barra: ProgressBar = raiz.findViewWithTag("barra")
             val estrela: ImageView = raiz.findViewWithTag("estrela")
+            val tv: ImageView = raiz.findViewWithTag("tv")
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -453,6 +481,12 @@ class CelularActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 4f)).apply { topMargin = Ui.dp(c, 6f) })
             linha.addView(textos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+            linha.addView(ImageView(c).apply {
+                tag = "tv"; setImageResource(R.drawable.ic_cast)
+                val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
+                contentDescription = c.getString(R.string.celular_transmitir)
+                Ui.tocavel(this)
+            }, LinearLayout.LayoutParams(Ui.dp(c, 40f), Ui.dp(c, 44f)))
             linha.addView(ImageView(c).apply {
                 tag = "estrela"
                 val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
@@ -494,7 +528,17 @@ class CelularActivity : AppCompatActivity() {
                 Favorites.toggle(this@CelularActivity, canal.name)
                 mostrar()
             }
+            // Transmitir para a TV pelo Saimo Connect: um toque (direto se já conectado; senão abre a folha com as TVs).
+            holder.tv.imageTintList = Ui.tingir(if (ConnectCliente.conectado) Ui.ACENTO else Ui.FRACO)
+            holder.tv.setOnClickListener { TransmitirParaTv.transmitir(this@CelularActivity, TransmitirParaTv.Conteudo.Canal(canal.name)) }
             holder.itemView.setOnClickListener { abrir(canal) }
+            // Com a TV conectada, segurar o canal manda ele para a TV (como no app antigo).
+            holder.itemView.setOnLongClickListener {
+                if (!ConnectCliente.conectado) return@setOnLongClickListener false
+                ConnectCliente.sintonizar(canal.name)
+                android.widget.Toast.makeText(this@CelularActivity, getString(R.string.celular_connect_na_tv, canal.name), android.widget.Toast.LENGTH_SHORT).show()
+                true
+            }
         }
 
         override fun getItemCount() = itens.size

@@ -102,6 +102,7 @@ class FichaActivity : TelaComMenu() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Rotas.desviarFicha(this, Alvo.de(intent))) return
         alvo = Alvo.de(intent) ?: run { finish(); return }
         setContentView(R.layout.activity_ficha)
 

@@ -245,7 +245,13 @@ object Progresso {
                 (a.quando == atual.quando && (a.temporada to a.episodio).let { (t, e) -> t > atual.temporada || (t == atual.temporada && e > atual.episodio) })
             ) maisRecente[a.nome] = a
         }
-        return (filmes + maisRecente.values).sortedByDescending { it.quando }
+        val todos = (filmes + maisRecente.values).sortedByDescending { it.quando }
+        // O que a pessoa desligou em "O que mostrar" também some do "continuar".
+        if (OnDemandFiltro.tudoLigado(context)) return todos
+        return todos.filter { a ->
+            val e = a.endereco
+            if (e != null) OnDemandFiltro.permite(context, e.titulo, e.serie, e.colecao) else OnDemandFiltro.permite(context, a.nome, a.serie)
+        }
     }
 
     /** Posição guardada, ou zero. */

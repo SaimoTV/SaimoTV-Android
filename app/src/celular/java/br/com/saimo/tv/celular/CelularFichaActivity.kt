@@ -288,6 +288,18 @@ class CelularFichaActivity : AppCompatActivity() {
             textos.addView(Ui.texto(c, 12f, Ui.FRACO).apply { text = s; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
         }
         linha.addView(textos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // Transmitir este episódio para a TV (Saimo Connect).
+        linha.addView(ImageView(c).apply {
+            setImageResource(R.drawable.ic_cast)
+            imageTintList = Ui.tingir(if (ConnectCliente.conectado) Ui.ACENTO else Ui.SECUNDARIO)
+            contentDescription = getString(R.string.celular_transmitir)
+            val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
+            Ui.tocavel(this)
+            setOnClickListener {
+                TransmitirParaTv.transmitir(this@CelularFichaActivity, TransmitirParaTv.Conteudo.Vod(alvo, ep.temporada, ep.numero, capaUrl.ifBlank { null },
+                    Progresso.posicao(c, chave)))
+            }
+        }, LinearLayout.LayoutParams(Ui.dp(c, 40f), Ui.dp(c, 44f)))
         val baixado = Baixados.de(c, alvo, ep.temporada, ep.numero)
         val pronto = baixado?.let { Baixados.arquivoPronto(c, it) }
         linha.addView(ImageView(c).apply {
@@ -331,7 +343,7 @@ class CelularFichaActivity : AppCompatActivity() {
 
     private fun montarTela(): View {
         val c = this
-        val rolagem = ScrollView(c).apply { setBackgroundColor(Ui.FUNDO); isFillViewport = true }
+        val rolagem = ScrollView(c).apply { background = Ui.fundoDaTela(context); isFillViewport = true }
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, Ui.dp(c, 24f)) }
         rolagem.addView(col)
 
@@ -340,7 +352,7 @@ class CelularFichaActivity : AppCompatActivity() {
         fundo = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(Ui.CARTAO) }
         cabeca.addView(fundo, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 230f)))
         cabeca.addView(View(c).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x33000000, 0x660B0E14, Ui.FUNDO))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x33000000, 0x660A0A0F, Ui.FUNDO))
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 230f)))
         val voltar = ImageView(c).apply {
             setImageResource(R.drawable.ic_arrow_back); imageTintList = Ui.tingir(Ui.TEXTO)
@@ -405,6 +417,25 @@ class CelularFichaActivity : AppCompatActivity() {
             marginStart = Ui.dp(c, 10f)
         })
         col.addView(acoes)
+        // Saimo Connect: manda este título para a TV (do ponto em que parou aqui). Conectado: direto; senão, a folha com as TVs.
+        col.addView(Ui.texto(c, 15f, negrito = true).apply {
+            text = if (ConnectCliente.conectado) getString(R.string.celular_connect_assistir_na_tv, ConnectCliente.tv?.nome ?: "TV") else getString(R.string.celular_transmitir)
+            tag = "transmitir"
+            gravity = Gravity.CENTER
+            background = Ui.fundo(Ui.CARTAO, 24f, c)
+            setPadding(Ui.dp(c, 16f), Ui.dp(c, 12f), Ui.dp(c, 16f), Ui.dp(c, 12f))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_cast, 0, 0, 0)
+            compoundDrawableTintList = Ui.tingir(Ui.ACENTO); compoundDrawablePadding = Ui.dp(c, 6f)
+            Ui.tocavel(this)
+            setOnClickListener {
+                val r = resolvido
+                val ep = r?.let { Titulos.ondeContinuar(c, it) }
+                TransmitirParaTv.transmitir(this@CelularFichaActivity, TransmitirParaTv.Conteudo.Vod(alvo, ep?.temporada ?: 0, ep?.numero ?: 0,
+                    capaUrl.ifBlank { null }, r?.let { Progresso.posicao(c, it.chave(ep)) } ?: 0))
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(Ui.dp(c, 16f), Ui.dp(c, 10f), Ui.dp(c, 16f), 0)
+        })
         baixar = Ui.texto(c, 15f, negrito = true).apply {
             gravity = Gravity.CENTER
             visibility = View.GONE

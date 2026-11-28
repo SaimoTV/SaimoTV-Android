@@ -107,6 +107,8 @@ object MenuGlobal {
                 isSelected = aba == atual
                 // Extras só existe depois do código, e some de novo sem deixar vão.
                 if (aba == Aba.EXTRAS) visibility = if (Unlock.unlocked) View.VISIBLE else View.GONE
+                // Eventos escondido em Ajustes > O que mostrar: a aba some.
+                if (aba == Aba.EVENTOS) visibility = if (OnDemandFiltro.eventosVisiveis(tela)) View.VISIBLE else View.GONE
                 setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = (1 * d).toInt() }
@@ -170,6 +172,7 @@ object MenuGlobal {
     fun atualizar(barra: View?) {
         val abas = barra?.findViewById<LinearLayout>(R.id.menuGlobalAbas) ?: return
         abas.findViewWithTag<View>(Aba.EXTRAS)?.visibility = if (Unlock.unlocked) View.VISIBLE else View.GONE
+        abas.findViewWithTag<View>(Aba.EVENTOS)?.visibility = if (OnDemandFiltro.eventosVisiveis(abas.context)) View.VISIBLE else View.GONE
         // Nome ou avatar do perfil pode ter mudado na tela de perfis.
         (barra?.findViewWithTag<View>(Aba.PERFIL) as? ImageView)?.let { mostrarPerfil(it) }
     }
@@ -331,6 +334,45 @@ abstract class TelaComMenu : AppCompatActivity() {
         window.setBackgroundDrawableResource(R.drawable.fundo_app)
     }
 
+    /** O título do cabeçalho no celular (nulo: só o voltar; o layout já traz o título). */
+    protected open val tituloNoCelular: String? = null
+
+    /**
+     * O cabeçalho das telas da TV Box no app de celular: voltar à esquerda e o
+     * título (quando a tela não tem o dela). Respeita a barra de status.
+     */
+    private fun cabecalhoDoCelular(raiz: View): View {
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        val barra = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(px(10), px(6), px(16), px(6))
+        }
+        barra.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_arrow_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+            contentDescription = getString(R.string.player_voltar)
+            val p = px(9); setPadding(p, p, p, p)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x26FFFFFF)
+            }
+            setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        }, LinearLayout.LayoutParams(px(40), px(40)))
+        tituloNoCelular?.let { t ->
+            barra.addView(TextView(this).apply {
+                text = t; textSize = 20f; setTextColor(android.graphics.Color.WHITE)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setPadding(px(12), 0, 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
+            val b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            v.setPadding(b.left, b.top, b.right, b.bottom); insets
+        }
+        return barra
+    }
+
     override fun onResume() {
         super.onResume()
         MenuGlobal.atualizar(barraMenu)
@@ -340,8 +382,10 @@ abstract class TelaComMenu : AppCompatActivity() {
         // Recorta cada parte no próprio espaço: a imagem larga da ficha, sem
         // isso, desenhava por cima do menu.
         val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val barra = MenuGlobal.criar(this, aba, { aoFocarMenu() }, aoMenuInicio)
-        barraMenu = barra
+        val celular = BuildConfig.FLAVOR == "celular"
+        // No celular, no lugar do menu de TV: um cabeçalho com voltar (e as barras do sistema respeitadas).
+        val barra = if (celular) cabecalhoDoCelular(raiz) else MenuGlobal.criar(this, aba, { aoFocarMenu() }, aoMenuInicio)
+        barraMenu = if (celular) null else barra
         raiz.addView(barra)
         // O conteúdo e, por cima, o estado vazio (escondido até alguém pedir).
         val moldura = android.widget.FrameLayout(this)
@@ -365,6 +409,7 @@ abstract class TelaComMenu : AppCompatActivity() {
         }
         raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         super.setContentView(raiz)
+        if (celular) return
         // O sistema dá o primeiro foco ao primeiro focável da tela — que seria
         // a aba "Início". Enquanto o conteúdo não pega o foco, o menu fica de
         // fora; depois (ou em dois segundos, se o conteúdo não tiver nada), a

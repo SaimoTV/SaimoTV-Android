@@ -486,4 +486,10 @@
     <string name="ml_celular_dica">Cole o link da sua lista M3U: só isso já basta. Usuário e senha são opcionais, para listas que pedem login. Dá para escrever pelo celular (Saimo Connect).</string>
     <string name="player_transmitir">Transmitir</string>
     <string name="player_transmitir_local">O arquivo baixado fica só neste aparelho: para ver na TV, transmita pela internet.</string>
+    <string name="guia_tocar_de_novo">Toque de novo no canal para assistir</string>
+    <string name="doacao_pix_codigo" translatable="false">00020126580014br.gov.bcb.pix0136950460d4-51c5-49ba-bf71-b720b60cde435204000053039865802BR5925GABRIEL SAIMO FERREIRA ES60085500019962070503***6304F442</string>
+    <string name="doacao_copiado">Código copiado: cole no Pix do seu banco</string>
+    <string name="novelinhas_anterior">Episódio anterior</string>
+    <string name="novelinhas_proximo">Próximo episódio</string>
+    <string name="novelinhas_lista">Episódios</string>
 </resources>

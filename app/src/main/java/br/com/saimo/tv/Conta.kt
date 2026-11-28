@@ -136,6 +136,48 @@ object Conta {
         escopo.launch(semDerrubar) { sincronizar(forcar = true) }
     }
 
+    // ---------- o que o app de celular faz (como o app antigo) ----------
+
+    /** Manda o código de 6 números para o e-mail (para criar uma senha nova). */
+    suspend fun pedirCodigoPorEmail(email: String) = withContext(Dispatchers.IO) {
+        api("POST", "/v1/email/codigo", JSONObject().put("email", email.trim()), comToken = false); Unit
+    }
+
+    /** Senha nova com o código do e-mail; já entra na conta. */
+    suspend fun definirSenha(email: String, codigo: String, senha: String) = withContext(Dispatchers.IO) {
+        val j = api("POST", "/v1/senha/definir", JSONObject().put("email", email.trim()).put("codigo", codigo.trim())
+            .put("senha", senha).put("aparelho", nomeDoAparelho()), comToken = false)
+        val e = j.optJSONObject("conta")?.optString("email")?.takeIf { it.isNotBlank() && it != "null" } ?: email.trim().lowercase()
+        prefs().edit().putString("token", j.getString("token")).putString("email", e).apply()
+        ultimoEnviado = ""
+        mudar(estado.copy(email = e, erro = null))
+        escopo.launch(semDerrubar) { sincronizar(forcar = true) }
+    }
+
+    suspend fun trocarSenha(atual: String, nova: String) = withContext(Dispatchers.IO) {
+        api("POST", "/v1/senha/trocar", JSONObject().put("senhaAtual", atual).put("senhaNova", nova)); Unit
+    }
+
+    /** Aprova a TV que mostra o código (ABCD-2345): ela entra nesta conta. Devolve o nome dela. */
+    suspend fun aprovarTv(codigo: String): String = withContext(Dispatchers.IO) {
+        if (!logado) throw Erro("Entre na sua conta primeiro")
+        api("POST", "/v1/tv/aprovar", JSONObject().put("codigo", codigo.uppercase().filter { it.isLetterOrDigit() })).optString("aparelho")
+    }
+
+    /** O código da TV que veio no QR (…/conectar?c=ABCD2345, saimo://conectar?c=…) ou digitado. */
+    fun codigoDoQr(texto: String): String? {
+        val m = Regex("[?&]c=([A-Za-z0-9-]{8,9})").find(texto) ?: Regex("^([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$").find(texto.trim())
+        return m?.groupValues?.get(1)?.uppercase()?.filter { it.isLetterOrDigit() }
+    }
+
+    /** Apaga a conta e o que ela guarda no servidor; os dados do aparelho ficam. */
+    suspend fun apagarConta() = withContext(Dispatchers.IO) {
+        api("DELETE", "/v1/conta")
+        prefs().edit().clear().apply()
+        ultimoEnviado = ""
+        mudar(Estado(null, 0, null, false))
+    }
+
     suspend fun sair() = withContext(Dispatchers.IO) {
         runCatching { api("POST", "/v1/sair") }
         prefs().edit().clear().apply()

@@ -52,7 +52,12 @@ object Destaques {
 
     /** As fileiras; no perfil Kids, só os títulos liberados (Kids.kt). */
     suspend fun filas(context: Context): List<Fila> {
-        val todas = filasBruto(context)
+        val bruto = filasBruto(context)
+        val todas = if (OnDemandFiltro.tudoLigado(context)) bruto else {
+            CategoriasVod.carregar(context)
+            bruto.map { f -> f.copy(itens = f.itens.filter { OnDemandFiltro.permite(context, it.titulo, it.serie, if (it.daColecao) it.colecao else "") }) }
+                .filter { it.itens.isNotEmpty() }
+        }
         if (!Kids.ativo()) return todas
         return todas.map { f -> f.copy(itens = Kids.filtrar(context, f.itens, { it.titulo }, { i -> if (i.tipo == 'f') false else if (i.tipo == 's') true else null })) }
             .filter { it.itens.isNotEmpty() }

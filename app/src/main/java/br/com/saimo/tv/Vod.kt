@@ -290,7 +290,21 @@ object Vod {
         return mapa[titulo] ?: mapa[Generos.semAno(titulo)]
     }
 
-    suspend fun entradas(context: Context): List<Entrada> = withContext(Dispatchers.IO) {
+    private var entradasFiltradas: Pair<Int, List<Entrada>>? = null
+
+    /** O acervo inteiro, já sem o que a pessoa desligou em "O que mostrar". */
+    suspend fun entradas(context: Context): List<Entrada> {
+        val todas = entradasBruto(context)
+        if (OnDemandFiltro.tudoLigado(context)) return todas
+        val v = OnDemandFiltro.versao.get()
+        entradasFiltradas?.let { (versao, lista) -> if (versao == v && lista.size <= todas.size) return lista }
+        CategoriasVod.carregar(context)
+        val filtrada = todas.filter { OnDemandFiltro.permite(context, it.achado.titulo, it.achado.serie) }
+        entradasFiltradas = v to filtrada
+        return filtrada
+    }
+
+    private suspend fun entradasBruto(context: Context): List<Entrada> = withContext(Dispatchers.IO) {
         indice?.let { return@withContext it }
         val textos = origens().mapNotNull { arquivoDe(context, it, "busca.txt") }
         if (textos.isEmpty()) return@withContext emptyList()
@@ -601,23 +615,24 @@ object Vod {
     // ---------- Perfil Kids: o filtro mora aqui, na leitura (ver Kids.kt) ----------
 
     suspend fun filmes(context: Context, letra: String, reservados: Boolean = false, fresco: Boolean = false): List<Filme> =
-        Kids.filtrar(context, filmesBruto(context, letra, reservados, fresco), { it.titulo }, { false })
+        Kids.filtrar(context, OnDemandFiltro.filtrar(context, filmesBruto(context, letra, reservados, fresco), { it.titulo }, { false }), { it.titulo }, { false })
 
     suspend fun series(context: Context, letra: String, fresco: Boolean = false): List<Serie> =
-        Kids.filtrar(context, seriesBruto(context, letra, fresco), { it.titulo }, { true })
+        Kids.filtrar(context, OnDemandFiltro.filtrar(context, seriesBruto(context, letra, fresco), { it.titulo }, { true }), { it.titulo }, { true })
 
     suspend fun todos(context: Context, serie: Boolean): List<Achado> =
-        Kids.filtrar(context, todosBruto(context, serie), { it.titulo }, { it.serie })
+        Kids.filtrar(context, OnDemandFiltro.filtrar(context, todosBruto(context, serie), { it.titulo }, { it.serie }), { it.titulo }, { it.serie })
 
     suspend fun achar(context: Context, titulo: String, serie: Boolean): Achado? =
         acharBruto(context, titulo, serie)?.let { a -> Kids.filtrar(context, listOf(a), { it.titulo }, { it.serie }).firstOrNull() }
 
     suspend fun buscar(context: Context, termo: String, limite: Int = 120): List<Achado> =
-        Kids.filtrar(context, buscarBruto(context, termo, limite), { it.titulo }, { it.serie })
+        Kids.filtrar(context, OnDemandFiltro.filtrar(context, buscarBruto(context, termo, limite), { it.titulo }, { it.serie }), { it.titulo }, { it.serie })
 
     suspend fun colecao(context: Context, tipo: String): List<SerieColecao> =
-        Kids.filtrar(context, colecaoBruto(context, tipo), { it.titulo }, { true })
+        if (!OnDemandFiltro.visivel(context, if (tipo == "animes") OnDemandFiltro.Cat.ANIMES else OnDemandFiltro.Cat.DORAMAS)) emptyList()
+        else Kids.filtrar(context, colecaoBruto(context, tipo), { it.titulo }, { true })
 
     suspend fun buscarColecoes(context: Context, termo: String): List<Pair<String, SerieColecao>> =
-        Kids.filtrar(context, buscarColecoesBruto(context, termo), { it.second.titulo }, { true })
+        Kids.filtrar(context, OnDemandFiltro.filtrar(context, buscarColecoesBruto(context, termo), { it.second.titulo }, { true }, { it.first }), { it.second.titulo }, { true })
 }

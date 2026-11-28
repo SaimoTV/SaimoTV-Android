@@ -30,6 +30,12 @@ class DoacaoActivity : TelaComMenu() {
             setSpan(ForegroundColorSpan(0xFF4FE3D0.toInt()), inicio, inicio + destaque.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
+        // Celular: o código Pix copia e cola (o QR é para ler com outro aparelho).
+        resources.getIdentifier("doacaoCopiar", "id", packageName).takeIf { it != 0 }?.let { findViewById<TextView>(it) }?.setOnClickListener { b ->
+            val codigo = getString(R.string.doacao_pix_codigo)
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Pix", codigo))
+            (b as TextView).text = getString(R.string.doacao_copiado)
+        }
         val vantagens = findViewById<LinearLayout>(R.id.doacaoVantagens)
         listOf(
             Triple(R.drawable.ic_block, R.string.doacao_v1_titulo, R.string.doacao_v1_texto),

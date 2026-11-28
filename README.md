@@ -47,7 +47,7 @@ tela. Só aceita download `https` de `github.com/<dono>/<repo>/releases/download
 `release-assets.githubusercontent.com`) e, se o `sha256` vier no JSON, recusa o
 arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualização".
 
-## App de celular nativo (variante `celular`, em construção)
+## App de celular nativo (variante `celular`)
 
 O mesmo projeto monta dois apps (`productFlavors` em `app/build.gradle.kts`):
 
@@ -68,6 +68,76 @@ janelinha); 2) filmes, séries, ficha e player com episódios; 3) conta, perfis 
 sincronia (e trazer os dados do app antigo); 4) downloads, Chromecast e
 notificações; 5) Connect, eventos, rádios, novelinhas e addons. Até o fim, o app
 publicado continua sendo o em React Native. O `release.sh` monta a variante `tv`.
+
+Visual: o da TV Box, em pé — o fundo aurora (`res/drawable-nodpi/fundo_app.jpg`
+do celular, 11 KB), o ciano de destaque e os cartões escuros translúcidos (`Ui.kt`).
+As telas da TV Box que o celular reaproveita (Ajustes, Busca, A a Z, Programação,
+Rádios, Novelinhas, Addons, Acessibilidade, Apoie, Perfis) abrem em pé com layouts
+próprios em `src/celular/res/layout` (mesmos ids) e, no lugar do menu de TV, um
+cabeçalho com voltar (`TelaComMenu`). No celular: teclado do aparelho (não o
+`TecladoSaimo`), painéis como folha que sobe de baixo (`Painel`), diálogos na
+largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
+"conta" das telas comuns para as do celular (`RotasDoCelular`).
+
+- **Abas**: TV · On Demand · Downloads · Favoritos · Mais. O coração do Apoie
+  (colorido, pulsando) fica no topo das abas TV e On Demand, e em destaque no topo do Mais.
+- **On Demand** (`AbaVod`), filmes e séries juntos como na TV Box: destaque do topo, a fileira
+  Categorias (Filmes, Séries, Animes, Doramas, Novelas, Novelinhas, Kids, Favoritos — cartões
+  coloridos com capas; abrem a página de cada uma), continuar, em alta, filmes novos, séries
+  novas e "Filmes de <gênero>".
+- **Filmes e Séries** (páginas de categoria): destaque do topo como na TV Box (cartões largos com a imagem
+  do título, ano, gêneros e sinopse), continuar, destaques, lançamentos e uma
+  fileira por gênero (com "Ver tudo"), mais os catálogos dos addons.
+- **O que mostrar** (Ajustes, na primeira tela, e `OnDemandFiltro`): Filmes, Séries, Animes,
+  Doramas, Novelas, Novelinhas, Kids e Eventos, cada um ligado ou desligado por perfil. O que
+  fica desligado some de tudo: categorias, fileiras, grades, "continuar", a busca, a prateleira de
+  jogos, o Mais e o Android Auto. Também vale na TV Box (a aba Eventos some do menu).
+- **Minhas listas** à vista na primeira tela dos Ajustes (cada lista com o que trouxe; tocar
+  atualiza, desativa ou remove), "Adicionar lista" e os endereços das listas do Saimo.
+- **Transmitir para a TV** (`TransmitirParaTv`): canais ao vivo (aba TV, player), filmes, séries
+  (ficha e cada episódio) e jogos têm o botão; conectado, vai direto; senão, uma folha lista as TVs
+  da rede (TV Box, app na TV, Mac, Windows) e envia assim que parear. O botão flutuante do
+  controle fica à vista com a última TV lembrada (apagado até conectar; tocar reconecta) e o
+  controle abre como **gaveta** sobre o app (`Theme.Saimo.Celular.Gaveta`).
+- **Aba TV**: prateleira "Jogos ao vivo agora" (escudos, placar, canal) no topo.
+- **Downloads agrupados**: filmes soltos; séries num cartão com a capa, "N episódios baixados" e
+  "N baixando"; tocar abre os episódios por temporada com o andamento e a % assistida.
+- **Novelinhas no celular**: tela cheia em pé; deslizar para cima/baixo troca de episódio, toque
+  pausa, barra arrastável, botões de anterior/próximo e uma grade com todos os episódios.
+- **Android Auto (tudo, só som)**: raiz com Continuar, TV, On Demand e Rádios. TV: favoritos,
+  Eventos e canais por categoria; On Demand: Filmes, Séries (temporadas e episódios), Animes,
+  Doramas, Novelas, Novelinhas e Kids, por letra; busca e pedido por voz ("tocar Globo no
+  Saimo"); retoma de onde parou. Vídeo com o carro andando o Google não libera; com o carro
+  parado depende da liberação dele (ver abaixo).
+
+- **Conta** (`CelularContaActivity`): entrar, criar conta, esqueci a senha (código
+  no e-mail), trocar a senha, sincronizar, entrar numa TV (código ou o QR dela, que
+  abre o app por `saimo://conectar` ou `saimo-tv.com.br/conectar`), sair e apagar.
+- **Rádios** (`CelularRadioActivity`, `RadioServico`): tocam com a tela apagada,
+  com controles na notificação, na tela de bloqueio e no fone; anterior/próxima.
+- **Android Auto**: teste no emulador `./gradlew connectedCelularDebugAndroidTest`
+  (`CarroTeste`: navega raiz → pastas e toca um item, como o carro; no fim o Gradle
+  desinstala o app do emulador). `RadioServico` é um `MediaLibraryService` — no carro aparecem
+  rádios recentes, por estilo, todas, e o som dos canais favoritos (só áudio).
+- **Apoie**: "Copiar Pix copia e cola" (o QR é para ler de outro aparelho).
+
+O `release.sh` publica este APK como `SaimoCell.apk` (`SAIMO_CELL_RN=1` volta ao
+app em React Native). Mesma chave e id do app antigo: atualiza por cima.
+
+- **Saimo Connect** (`RemotoActivity`, `ConnectCliente`, `SomDaTv`): o layout do app
+  antigo — aparelhos na rede, IP/PIN manual, pergunta do que sincronizar; no
+  controle, o canal no ar com a logo, multi tela e áudio, chips de fonte, áudio e
+  legenda, favorito, canal anterior, timer, brilho e "ir para" (abrem ali mesmo),
+  voltar/início/menu/escrever, setas, VOL/CH, 123 e multi; com filme ou série na
+  TV a tela vira o controle do filme (capa, barra que anda sozinha, ±10/±30 s,
+  episódios, próximo, ouvir aqui). Som no fone: só o áudio é decodificado e
+  acompanha a TV pelo algoritmo do app antigo (mediana das medidas, acelera ou
+  freia até 8%, pula acima de 1 s mirando à frente, pausa após 3 pulos sem
+  encaixar); atraso do fone de −10 a +30 s (ajuste fino e saltos). Canal sem
+  régua na TV: toca e mostra "Ajuste manual".
+- **Eventos** (`CelularEventosActivity`): jogos por quando, com escudos, logo do
+  campeonato, placar e logo do canal; com a TV conectada pergunta se abre na TV
+  ou no celular. Os dados vêm de `AgendaDeJogos` (o mesmo da tela da TV Box).
 
 ## O que tem
 

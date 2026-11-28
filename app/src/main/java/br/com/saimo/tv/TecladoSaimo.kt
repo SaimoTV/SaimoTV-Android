@@ -38,6 +38,11 @@ object TecladoSaimo {
      * sistema só aparece se a pessoa escolher "Teclado do aparelho".
      */
     fun ligar(campo: EditText) {
+        // No app de celular vale o teclado do próprio aparelho.
+        if (BuildConfig.FLAVOR == "celular") {
+            campo.imeOptions = campo.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            return
+        }
         campo.showSoftInputOnFocus = false
         // Se o teclado do aparelho for usado, que ele não abra em tela cheia
         // (é a tela cheia que deixa o texto branco sobre fundo branco).

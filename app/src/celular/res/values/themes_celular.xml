@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Celular: fundo liso (sem a imagem de 3,7 MB da TV), barras do sistema na cor do app. -->
+    <!-- Celular: o fundo aurora da TV Box (versão em pé, 11 KB), barras do sistema na cor do app. -->
     <style name="Theme.Saimo.Celular" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowBackground">@drawable/fundo_app</item>
         <item name="android:statusBarColor">@color/surface</item>
         <item name="android:navigationBarColor">@color/surface</item>
         <item name="android:colorAccent">@color/accent</item>
@@ -15,5 +15,40 @@
         <item name="android:windowFullscreen">true</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+
+    <!-- Botões dos diálogos da TV Box no celular: um embaixo do outro, na largura toda. -->
+    <style name="BotaoListas">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">0dp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:background">@drawable/botao_ficha</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:textColor">@color/texto_botao_ficha</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- A gaveta que sobe de baixo (controle da TV, transmitir): entra e sai deslizando. -->
+    <style name="Animacao.Gaveta" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/gaveta_entra</item>
+        <item name="android:windowExitAnimation">@anim/gaveta_sai</item>
+    </style>
+
+    <!-- A tela do controle como gaveta: transparente por cima do app, com o fundo escurecido. -->
+    <style name="Theme.Saimo.Celular.Gaveta" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/Animacao.Gaveta</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

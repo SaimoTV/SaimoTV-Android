@@ -304,6 +304,11 @@ class CelularPlayerActivity : AppCompatActivity() {
         fontes = icone(R.drawable.ic_swap, getString(R.string.opcoes_fontes)) { escolherFonte() }
         topo.addView(fontes)
         topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
+        // Com a TV conectada pelo Saimo Connect: manda este canal para ela.
+        // Sem TV conectada o botão também aparece: abre a folha com as TVs da rede.
+        topo.addView(icone(R.drawable.ic_live_tv, getString(R.string.celular_connect_ver_na_tv)) {
+            canais.getOrNull(indice)?.let { c -> TransmitirParaTv.transmitir(this, TransmitirParaTv.Conteudo.Canal(c.name)) }
+        })
         if (br.com.saimo.tv.Transmitir.disponivel) topo.addView(icone(R.drawable.ic_cast, getString(R.string.celular_cast)) {
             val canal = canais.getOrNull(indice) ?: return@icone
             val f = canal.sources.getOrNull(fonte) ?: return@icone

@@ -3,6 +3,7 @@ package br.com.saimo.tv
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
@@ -125,11 +126,14 @@ class GuideActivity : TelaComMenu() {
                 // Nos óculos não há foco que ande pela lista: o primeiro toque
                 // num canal mostra a programação dele (o que o foco faz no TV
                 // Box), e o segundo toque sintoniza.
-                if (Vr.ativo && it != focused) {
+                // No celular é o mesmo: tocar mostra a programação embaixo, tocar de novo assiste.
+                val celular = BuildConfig.FLAVOR == "celular"
+                if ((Vr.ativo || celular) && it != focused) {
                     focused = it
                     handler.removeCallbacks(mostrarFocado)
                     handler.post(mostrarFocado)
-                    android.widget.Toast.makeText(this, R.string.vr_ver_programacao, android.widget.Toast.LENGTH_SHORT).show()
+                    if (!celular) android.widget.Toast.makeText(this, R.string.vr_ver_programacao, android.widget.Toast.LENGTH_SHORT).show()
+                    else guiaMarcarNoCelular(it)
                 } else tune(it)
             })
         // OK sobre um programa abre a ficha dele. Trocar de canal por engano
@@ -223,6 +227,17 @@ class GuideActivity : TelaComMenu() {
      * canal, título, horário, duração, categoria, temporada e episódio — em vez
      * de fingir um campo vazio.
      */
+    /** Celular: a linha tocada fica marcada (o foco do controle não existe no toque). */
+    private fun guiaMarcarNoCelular(pos: Int) {
+        val lista = findViewById<RecyclerView>(R.id.guideChannels) ?: return
+        for (i in 0 until lista.childCount) {
+            val v = lista.getChildAt(i)
+            v.isActivated = lista.getChildAdapterPosition(v) == pos
+            v.alpha = if (v.isActivated) 1f else 0.75f
+        }
+        Toast.makeText(this, R.string.guia_tocar_de_novo, Toast.LENGTH_SHORT).show()
+    }
+
     private fun abrirFicha(programa: Programme) {
         val canal = channels.getOrNull(focused)
         fichaCanal.text = canal?.name.orEmpty()
