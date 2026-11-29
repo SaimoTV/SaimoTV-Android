@@ -141,6 +141,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
     private lateinit var resolucao: TextView
     private lateinit var relogio: TextView
     private lateinit var bolha: TextView
+    /** Celular: play/pause no meio, dois toques para pular, cadeado (ver ToquesDoPlayer). */
+    private var toques: ToquesDoPlayer? = null
     private lateinit var linha: View
     private lateinit var agora: TextView
     private lateinit var total: TextView
@@ -230,6 +232,12 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         total = findViewById(R.id.playerTotal)
         barra = findViewById(R.id.playerProgresso)
         botoes = findViewById(R.id.playerBotoes)
+        if (BuildConfig.FLAVOR == "celular") toques = ToquesDoPlayer(this, findViewById(R.id.playerRaiz),
+            controlesAVista = { base.visibility == View.VISIBLE },
+            alternarControles = { if (base.visibility == View.VISIBLE) esconderControles() else mostrarControles(focarLinha = false) },
+            alternarPausa = { alternarPausa() },
+            tocando = { player?.playWhenReady == true },
+            pular = { acumularPulo(it, 0) })
         pular = findViewById(R.id.playerPular)
         proximo = findViewById(R.id.playerProximo)
         aviso = findViewById(R.id.playerAviso)
@@ -1447,6 +1455,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             b.text = getString(if (tocando) R.string.player_pausar else R.string.player_tocar)
             Icones.inicio(b, if (tocando) R.drawable.ic_pause else R.drawable.ic_play)
         }
+        toques?.sincronizar()
     }
 
     private fun alternarPausa() {
@@ -1464,6 +1473,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         video.subtitleView?.setBottomPaddingFraction(LEGENDA_COM_CONTROLES)
         if (focarLinha && !linha.hasFocus() && !botoes.hasFocus()) linha.requestFocus()
         adiarEsconder()
+        toques?.sincronizar()
     }
 
     private fun esconderControles() {
@@ -1473,6 +1483,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         bolha.visibility = View.INVISIBLE
         video.subtitleView?.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
         if (pular.visibility == View.VISIBLE) pular.requestFocus() else video.requestFocus()
+        toques?.sincronizar()
     }
 
     private val esconder = Runnable {
@@ -1511,6 +1522,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         bolha.visibility = View.VISIBLE
         topo.visibility = View.VISIBLE
         base.visibility = View.VISIBLE
+        toques?.sincronizar()
         atualizarTempo()
         handler.removeCallbacks(confirmarPulo)
         handler.postDelayed(confirmarPulo, 650)

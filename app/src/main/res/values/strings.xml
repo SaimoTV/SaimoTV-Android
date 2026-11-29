@@ -506,4 +506,7 @@
     <string name="proporcao_preencher_dica">Sem faixas: corta um pouco das bordas</string>
     <string name="proporcao_esticar">Esticar</string>
     <string name="proporcao_esticar_dica">Estica a imagem até as bordas da tela</string>
+    <string name="player_trancar">Trancar a tela</string>
+    <string name="player_destrancar">Toque para destrancar</string>
+    <string name="player_trancada">Tela trancada</string>
 </resources>
