@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="menuGlobalAbas" type="id" />
+    <!-- Só o layout do celular tem este botão; a TV Box só precisa do id existir. -->
+    <item name="paginaFiltrar" type="id" />
 </resources>
