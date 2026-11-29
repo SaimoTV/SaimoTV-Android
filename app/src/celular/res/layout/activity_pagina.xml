@@ -47,6 +47,25 @@
             android:textColor="@color/accent"
             android:textSize="14sp" />
 
+        <!-- Celular: filtrar o tipo (gênero, ano, idade, país, nota, assistidos): abre a grade com os filtros. -->
+        <TextView
+            android:id="@+id/paginaFiltrar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/botao_player"
+            android:drawablePadding="8dp"
+            android:drawableStart="@drawable/ic_filter_list"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="8dp"
+            android:text="@string/celular_filtrar"
+            android:textColor="@color/texto_botao_ficha"
+            android:textSize="15sp" />
+
         <!-- O destaque: o que está focado agora. -->
         <LinearLayout
             android:id="@+id/inicioDestaque"

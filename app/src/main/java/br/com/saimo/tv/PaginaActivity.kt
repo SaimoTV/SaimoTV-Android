@@ -121,6 +121,8 @@ open class PaginaActivity : TelaComMenu() {
         })
         // O menu do topo já diz em que página se está.
         findViewById<TextView>(R.id.paginaNome).visibility = android.view.View.GONE
+        // Só no celular: o botão Filtrar leva à grade do tipo, que tem todos os filtros.
+        findViewById<android.view.View>(R.id.paginaFiltrar)?.setOnClickListener { GradeActivity.abrir(this, tipo) }
         destaque.padrao(nome, getString(R.string.vod_carregando))
         // Depois que a janela já está na tela: antes disso o foco pedido no
         // primeiro cartão era trocado pelo avatar do perfil.
