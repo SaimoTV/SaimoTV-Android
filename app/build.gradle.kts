@@ -25,6 +25,12 @@ val chaveCelular = Properties().apply {
     if (arquivo.exists()) arquivo.inputStream().use { load(it) }
 }
 
+/** Chave de upload da Google Play (celular): assina só o pacote da loja. Fora do Git. */
+val chavePlay = Properties().apply {
+    val arquivo = rootProject.file("keystore-play.properties")
+    if (arquivo.exists()) arquivo.inputStream().use { load(it) }
+}
+
 android {
     namespace = "br.com.saimo.tv"
     compileSdk {
@@ -53,6 +59,16 @@ android {
                 storePassword = chave.getProperty("storePassword")
                 keyAlias = chave.getProperty("keyAlias")
                 keyPassword = chave.getProperty("keyPassword")
+            }
+        }
+        create("play") {
+            val arquivo = chavePlay.getProperty("storeFile")
+            if (arquivo != null) {
+                storeFile = rootProject.file(arquivo)
+                storePassword = chavePlay.getProperty("storePassword")
+                keyAlias = chavePlay.getProperty("keyAlias")
+                keyPassword = chavePlay.getProperty("keyPassword")
+                storeType = "PKCS12"
             }
         }
         create("celular") {
@@ -107,6 +123,8 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             buildConfigField("boolean", "LOJA", "true")
+            // A Play só aceita o pacote assinado com a chave de upload.
+            if (chavePlay.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("play")
         }
         debug {
             // Igual à publicada: instalar o teste por cima da versão de

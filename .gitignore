@@ -7,3 +7,4 @@ __pycache__/
 keystore.properties
 .kotlin/
 keystore-celular.properties
+keystore-play.properties
