@@ -65,6 +65,16 @@ class NovelinhaPlayerActivity : ComponentActivity() {
     private var barraToque: SeekBar? = null
     private var arrastando = false
     private var iconePausa: ImageView? = null
+    /** Os controles de toque (botões, voltar e a barra): somem sozinhos depois de uns segundos e voltam ao tocar. */
+    private val controlesDeToque = mutableListOf<View>()
+    private val sumirControles = Runnable { controlesDeToque.forEach { it.animate().alpha(0f).setDuration(350).start() } }
+
+    private fun mostrarControles() {
+        if (!toque) return
+        controlesDeToque.forEach { it.animate().cancel(); it.alpha = 1f }
+        relogio.removeCallbacks(sumirControles)
+        if (player?.isPlaying == true && !arrastando) relogio.postDelayed(sumirControles, 3500)
+    }
     private val relogio = Handler(Looper.getMainLooper())
     private val esconder = Runnable { topo.animate().alpha(0f).setDuration(400).start() }
     private val acompanhar = object : Runnable {
@@ -131,7 +141,7 @@ class NovelinhaPlayerActivity : ComponentActivity() {
         player = p
         video.player = p
         p.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = mostrarEpisodio()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { mostrarEpisodio(); mostrarControles() }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) Novelinhas.guardar(this@NovelinhaPlayerActivity, novelinha.id, novelinha.episodios, 0)
             }
@@ -151,6 +161,7 @@ class NovelinhaPlayerActivity : ComponentActivity() {
             ic.animate().cancel(); ic.alpha = 1f; ic.animate().alpha(0f).setStartDelay(500).setDuration(400).start()
         }
         mostrarEpisodio()
+        mostrarControles()
     }
 
     /** Deslizar para cima: próximo episódio; para baixo: o anterior; toque: pausa. Botões e lista de episódios à direita. */
@@ -163,10 +174,15 @@ class NovelinhaPlayerActivity : ComponentActivity() {
         }
         val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { alternarPausa(); return true }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                // Controles escondidos: o primeiro toque só os mostra; com eles à vista, o toque pausa.
+                val visiveis = controlesDeToque.firstOrNull()?.alpha?.let { it > 0.5f } ?: true
+                if (visiveis) alternarPausa() else mostrarControles()
+                return true
+            }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 val dy = e2.y - (e1?.y ?: e2.y)
-                if (kotlin.math.abs(dy) > 90 * d && kotlin.math.abs(vy) > kotlin.math.abs(vx)) { if (dy < 0) proximo() else anterior(); return true }
+                if (kotlin.math.abs(dy) > 90 * d && kotlin.math.abs(vy) > kotlin.math.abs(vx)) { if (dy < 0) proximo() else anterior(); mostrarControles(); return true }
                 return false
             }
         })
@@ -186,9 +202,11 @@ class NovelinhaPlayerActivity : ComponentActivity() {
         addB(botao(R.drawable.ic_list, R.string.novelinhas_lista) { listaDeEpisodios() })
         addB(botao(R.drawable.ic_arrow_down, R.string.novelinhas_proximo) { proximo() })
         raiz.addView(coluna, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = (10 * d).toInt() })
+        controlesDeToque += coluna
         // Voltar, no canto (o gesto do sistema fica escondido com a tela cheia).
-        raiz.addView(botao(R.drawable.ic_arrow_back, R.string.player_voltar) { finish() },
-            FrameLayout.LayoutParams(lado, lado, Gravity.TOP or Gravity.START).apply { leftMargin = (10 * d).toInt(); topMargin = (34 * d).toInt() })
+        val voltar = botao(R.drawable.ic_arrow_back, R.string.player_voltar) { finish() }
+        raiz.addView(voltar, FrameLayout.LayoutParams(lado, lado, Gravity.TOP or Gravity.START).apply { leftMargin = (10 * d).toInt(); topMargin = (34 * d).toInt() })
+        controlesDeToque += voltar
         // O ícone de pausa/tocar no meio, que aparece e some a cada toque.
         iconePausa = ImageView(this).apply {
             imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE); alpha = 0f
@@ -205,14 +223,16 @@ class NovelinhaPlayerActivity : ComponentActivity() {
             setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, v: Int, usuario: Boolean) {}
-                override fun onStartTrackingTouch(sb: SeekBar) { arrastando = true }
+                override fun onStartTrackingTouch(sb: SeekBar) { arrastando = true; relogio.removeCallbacks(sumirControles) }
                 override fun onStopTrackingTouch(sb: SeekBar) {
                     arrastando = false
                     player?.let { p -> val dur = p.duration; if (dur > 0) p.seekTo(dur * sb.progress / 1000) }
+                    mostrarControles()
                 }
             })
         }
         raiz.addView(barraToque, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (36 * d).toInt(), Gravity.BOTTOM).apply { bottomMargin = (10 * d).toInt() })
+        controlesDeToque += barraToque!!
         barra.visibility = View.GONE
     }
 
@@ -250,6 +270,7 @@ class NovelinhaPlayerActivity : ComponentActivity() {
         p.play()
         mostrarEpisodio()
         relogio.post(acompanhar)
+        mostrarControles()
     }
 
     private fun mostrarEpisodio() {

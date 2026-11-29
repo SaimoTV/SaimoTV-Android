@@ -42,8 +42,8 @@ internal class BotaoControle(context: Context) : ImageView(context) {
                     }
                 }
                 MotionEvent.ACTION_UP -> if (!moveu) {
-                    // Desconectado: tenta a última TV de novo na hora (e a gaveta mostra o andamento).
-                    if (!ConnectCliente.conectado) ConnectCliente.reconectarUltima()
+                    // Desconectado: tenta a última TV de novo na hora (e a gaveta mostra a lista de TVs para conectar).
+                    if (!ConnectCliente.conectado && ConnectCliente.temUltima()) ConnectCliente.reconectarUltima()
                     context.startActivity(Intent(context, RemotoActivity::class.java))
                 }
             }
@@ -51,9 +51,12 @@ internal class BotaoControle(context: Context) : ImageView(context) {
         }
     }
 
-    /** Aparece com a TV conectada ou lembrada (apagado, até ela responder); tocar reconecta e abre a gaveta. */
+    /**
+     * Aparece assim que há uma TV na rede (achada pela busca), ou uma lembrada, ou conectada. Apagado enquanto não
+     * conecta; tocar reconecta e abre o controle, que sobe como gaveta (lá a lista de TVs para conectar).
+     */
     fun atualizar() {
-        visibility = if (ConnectCliente.conectado || ConnectCliente.temUltima()) View.VISIBLE else View.GONE
-        alpha = if (ConnectCliente.conectado) 1f else 0.6f
+        visibility = if (ConnectCliente.conectado || ConnectCliente.encontradas.isNotEmpty() || ConnectCliente.temUltima()) View.VISIBLE else View.GONE
+        alpha = if (ConnectCliente.conectado) 1f else 0.7f
     }
 }

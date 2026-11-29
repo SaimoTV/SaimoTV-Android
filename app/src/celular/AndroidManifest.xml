@@ -105,6 +105,8 @@
 
         <!-- Android Auto (qualquer carro com Android Auto): o Saimo como app de áudio. -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <!-- Android Automotive OS (carros com Android embutido): o mesmo arquivo, outro nome. -->
+        <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc" />
 
         <!-- Rádios: som em segundo plano com a sessão de mídia (notificação, tela de bloqueio, fone). -->
         <service

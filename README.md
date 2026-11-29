@@ -99,16 +99,25 @@ largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
   da rede (TV Box, app na TV, Mac, Windows) e envia assim que parear. O botão flutuante do
   controle fica à vista com a última TV lembrada (apagado até conectar; tocar reconecta) e o
   controle abre como **gaveta** sobre o app (`Theme.Saimo.Celular.Gaveta`).
+- **Achar a TV sozinho**: o app procura TVs na rede ao abrir (e a cada 30 s enquanto não há nenhuma);
+  assim que acha, aparece o aviso "TV encontrada: … · Conectar" e o botão do controle (apagado até
+  conectar). Tocar no botão abre a gaveta com a lista de TVs para conectar.
 - **Aba TV**: prateleira "Jogos ao vivo agora" (escudos, placar, canal) no topo.
 - **Downloads agrupados**: filmes soltos; séries num cartão com a capa, "N episódios baixados" e
   "N baixando"; tocar abre os episódios por temporada com o andamento e a % assistida.
 - **Novelinhas no celular**: tela cheia em pé; deslizar para cima/baixo troca de episódio, toque
-  pausa, barra arrastável, botões de anterior/próximo e uma grade com todos os episódios.
+  pausa, barra arrastável, botões de anterior/próximo e uma grade com todos os episódios. Os botões somem
+  sozinhos depois de ~3,5 s e voltam ao tocar na tela.
 - **Android Auto (tudo, só som)**: raiz com Continuar, TV, On Demand e Rádios. TV: favoritos,
   Eventos e canais por categoria; On Demand: Filmes, Séries (temporadas e episódios), Animes,
   Doramas, Novelas, Novelinhas e Kids, por letra; busca e pedido por voz ("tocar Globo no
   Saimo"); retoma de onde parou. Vídeo com o carro andando o Google não libera; com o carro
   parado depende da liberação dele (ver abaixo).
+  Android Auto só lista por padrão apps instalados pela Play Store: instalando o APK por fora, ligue
+  "Fontes desconhecidas" nas opções de desenvolvedor do Android Auto. No Android Automotive (carros
+  com Android embutido, versão 15+) o Media Center só lista apps no modelo novo "media template"
+  (Car App Library), que o Saimo ainda não usa; o `AndroidManifest` já declara `com.android.automotive`.
+  Controle do TV Box pelo celular testado ponta a ponta (ver `SaimoTV-Android/README.md`, seção Saimo Connect).
 
 - **Conta** (`CelularContaActivity`): entrar, criar conta, esqueci a senha (código
   no e-mail), trocar a senha, sincronizar, entrar numa TV (código ou o QR dela, que

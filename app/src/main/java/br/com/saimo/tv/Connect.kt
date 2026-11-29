@@ -1035,9 +1035,10 @@ object Connect {
                         handler.post { Camada.brilho = valor }
                     }
                     "abrir" -> {
-                        // Leva a TV direto a uma tela, como as abas do menu do topo.
-                        val destino = when (json.optString("tela")) {
-                            "inicio" -> EscolhaActivity::class.java
+                        // Leva a TV direto a uma tela, do mesmo jeito que as abas do menu do topo: a pilha volta ao
+                        // Início e a tela entra por cima (assim "Início" volta mesmo e as telas não se acumulam).
+                        val nomeDaTela = json.optString("tela")
+                        val destino: Class<out Activity>? = when (nomeDaTela) {
                             "aovivo" -> MainActivity::class.java
                             "ondemand" -> OnDemandActivity::class.java
                             "eventos" -> EventosActivity::class.java
@@ -1047,9 +1048,13 @@ object Connect {
                             "perfis" -> PerfisActivity::class.java
                             else -> null
                         }
-                        if (destino != null) handler.post {
-                            val base = SaimoApp.atividadeAtual ?: context
-                            base.startActivity(Intent(base, destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        if (nomeDaTela == "inicio" || destino != null) handler.post {
+                            val base: Context = SaimoApp.atividadeAtual ?: context
+                            val novaTarefa = if (base is Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
+                            val inicio = Intent(base, EscolhaActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or novaTarefa)
+                            if (destino == null) base.startActivity(inicio)
+                            else base.startActivities(arrayOf(inicio, Intent(base, destino).addFlags(novaTarefa)))
                         }
                     }
                     "episodios" -> {

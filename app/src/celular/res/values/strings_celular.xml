@@ -421,4 +421,5 @@ Canal: %2$s</string>
     <string name="celular_transmitir">Transmitir para a TV</string>
     <string name="celular_cancelar">Cancelar</string>
     <string name="celular_jogos_agora">Jogos ao vivo agora</string>
+    <string name="celular_tv_encontrada">TV encontrada: %1$s · Conectar</string>
 </resources>
