@@ -34,12 +34,14 @@ internal class AbaFavoritos(private val tela: AppCompatActivity) {
     fun aoAbrir() {
         val lista = mutableListOf<Fileira>()
         fileiraCanais = null
-        val canais = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())).filter { Favorites.contains(it.name) }
+        val canais = CanaisDaPessoa.peneirar(tela, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela()))).filter { Favorites.contains(it.name) }
         if (canais.isNotEmpty()) {
             lista += Fileira(tela.getString(R.string.celular_canais_favoritos), canais.mapIndexed { i, canal ->
                 Poster(br.com.saimo.tv.Alvo(canal.name, false, ""), canal.logo.orEmpty(), logo = true, aoTocar = {
-                    CanaisNoAr.lista = canais
-                    tela.startActivity(Intent(tela, CelularPlayerActivity::class.java).putExtra(CelularPlayerActivity.EXTRA_INDICE, i))
+                    CanaisDaPessoa.abrir(tela, canal.name) {
+                        CanaisNoAr.lista = canais
+                        tela.startActivity(Intent(tela, CelularPlayerActivity::class.java).putExtra(CelularPlayerActivity.EXTRA_INDICE, i))
+                    }
                 })
             }).also { fileiraCanais = it }
         }
@@ -83,10 +85,16 @@ internal class AbaFavoritos(private val tela: AppCompatActivity) {
         return inicial
     }
 
-    private fun poster(titulo: String, serie: Boolean, letra: String, ano: String) =
-        Poster(br.com.saimo.tv.Alvo(titulo, serie, letra, ano),
-            br.com.saimo.tv.Generos.capa(titulo, serie) ?: br.com.saimo.tv.Generos.capa(br.com.saimo.tv.Generos.semAno(titulo), serie).orEmpty(),
-            detalhe = ano.ifBlank { null })
+    /**
+     * A capa vem do acervo pelo nome com o ano ("Duna (2021)"): pelo nome sem ano, dois filmes
+     * de mesmo nome trocam de capa. Só sem o ano casa o nome puro.
+     */
+    private fun poster(titulo: String, serie: Boolean, letra: String, ano: String): Poster {
+        val completo = if (ano.isBlank()) titulo else "$titulo ($ano)"
+        val capa = listOf(completo, titulo, br.com.saimo.tv.Generos.semAno(titulo))
+            .firstNotNullOfOrNull { br.com.saimo.tv.Generos.capa(it, serie) }.orEmpty()
+        return Poster(br.com.saimo.tv.Alvo(titulo, serie, letra, ano), capa, detalhe = ano.ifBlank { null })
+    }
 
     private fun montarVista(): View {
         val c = tela

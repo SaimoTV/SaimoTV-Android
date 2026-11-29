@@ -438,4 +438,21 @@ Canal: %2$s</string>
     <string name="celular_no_ar">No ar</string>
     <string name="celular_falta_m">faltam %1$d min</string>
     <string name="celular_falta_hm">faltam %1$dh%2$02d</string>
+    <!-- Canais trancados e ocultos (segurar o canal) -->
+    <string name="celular_canal_opcoes">Opções do canal</string>
+    <string name="celular_canal_trancar">Trancar canal</string>
+    <string name="celular_canal_trancar_dica">Só abre com a senha do controle parental (padrão 0000)</string>
+    <string name="celular_canal_destrancar_item">Destrancar canal</string>
+    <string name="celular_canal_ocultar">Ocultar canal</string>
+    <string name="celular_canal_ocultar_dica">Some da lista; volta em Mais &gt; Canais ocultos</string>
+    <string name="celular_canal_ver_na_tv">Assistir na TV conectada</string>
+    <string name="celular_canal_trancado">%s está trancado: digite a senha</string>
+    <string name="celular_canal_trancou">%s trancado</string>
+    <string name="celular_canal_destrancar">Destrancar %s: digite a senha</string>
+    <string name="celular_canal_ocultou">%s oculto. Para ver de novo: Mais &gt; Canais ocultos</string>
+    <string name="celular_senha_parental_dica">Senha de 4 números</string>
+    <string name="celular_senha_errada">Senha errada</string>
+    <string name="celular_canais_ocultos">Canais ocultos</string>
+    <string name="celular_canais_ocultos_dica">%d canal(is): toque para mostrar de novo</string>
+    <string name="celular_canais_ocultos_reexibir">Toque para mostrar de novo na lista</string>
 </resources>

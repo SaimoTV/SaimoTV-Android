@@ -112,6 +112,23 @@ internal object TvReversa {
     @Volatile private var servidor: ServerSocket? = null
     private val http = OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
 
+    /**
+     * Para o `wss://` do controle das TVs (LG 3001, Samsung 8002): o certificado é
+     * da própria TV, sem autoridade conhecida. Só é usado com o IP da TV na rede de casa.
+     */
+    private val httpDaTv: OkHttpClient by lazy {
+        val confia = object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+        }
+        val ssl = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(confia), java.security.SecureRandom()) }
+        http.newBuilder().sslSocketFactory(ssl.socketFactory, confia).hostnameVerifier { _, _ -> true }.build()
+    }
+
+    /** Não deu nem para abrir a conexão (porta fechada): vale tentar a outra porta. */
+    private class SemConexao(msg: String) : Exception(msg)
+
     private fun garantirServidor() {
         if (servidor?.isClosed == false) return
         val s = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(PORTA)) } }
@@ -183,8 +200,10 @@ internal object TvReversa {
     private fun conversar(url: String, primeira: String?, prazoMs: Long, tratar: (WebSocket, JSONObject) -> Boolean?) {
         val trava = Object()
         var resultado: Result<Unit>? = null
-        val ws = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) { primeira?.let { webSocket.send(it) } }
+        var abriu = false
+        val cliente = if (url.startsWith("wss://")) httpDaTv else http
+        val ws = cliente.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { abriu = true; primeira?.let { webSocket.send(it) } }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val j = runCatching { JSONObject(text) }.getOrNull() ?: return
                 when (runCatching { tratar(webSocket, j) }.getOrElse { synchronized(trava) { resultado = Result.failure(it); trava.notifyAll() }; null }) {
@@ -193,7 +212,10 @@ internal object TvReversa {
                 }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                synchronized(trava) { if (resultado == null) resultado = Result.failure(Exception("não deu para falar com a TV")); trava.notifyAll() }
+                synchronized(trava) {
+                    if (resultado == null) resultado = Result.failure(if (abriu) Exception("não deu para falar com a TV") else SemConexao("não deu para falar com a TV"))
+                    trava.notifyAll()
+                }
             }
         })
         synchronized(trava) { if (resultado == null) trava.wait(prazoMs) }
@@ -207,8 +229,22 @@ internal object TvReversa {
             .put("permissions", org.json.JSONArray(listOf("LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS")))
         val registro = JSONObject().put("type", "register").put("id", "registro")
             .put("payload", JSONObject().put("forcePairing", false).put("pairingType", "PROMPT").put("manifest", manifesto).apply { chave?.let { put("client-key", it) } })
-        // Até 60 s: a pessoa precisa aceitar na TV na primeira vez.
-        conversar("ws://$tvIp:3000", registro.toString(), 60_000) { ws, m ->
+        // Até 60 s: a pessoa precisa aceitar na TV na primeira vez. LG com sistema novo
+        // fechou a porta 3000 (sem criptografia) e só atende na 3001 (wss).
+        emOrdem(listOf("ws://$tvIp:3000", "wss://$tvIp:3001")) { url -> conversarLg(c, url, tvIp, registro, endereco) }
+    }
+
+    /** Tenta cada endereço; passa ao seguinte só se a porta nem abriu. */
+    private fun emOrdem(urls: List<String>, tentar: (String) -> Unit) {
+        var erro: Throwable? = null
+        for (u in urls) {
+            try { tentar(u); return } catch (e: SemConexao) { erro = e }
+        }
+        throw erro ?: Exception("não deu para falar com a TV")
+    }
+
+    private fun conversarLg(c: Context, url: String, tvIp: String, registro: JSONObject, endereco: String) {
+        conversar(url, registro.toString(), 60_000) { ws, m ->
             when {
                 m.optString("type") == "registered" -> {
                     m.optJSONObject("payload")?.optString("client-key")?.takeIf { it.isNotBlank() }?.let { prefs(c).edit().putString("lg:$tvIp", it).apply() }
@@ -225,9 +261,14 @@ internal object TvReversa {
     }
 
     private fun abrirNaSamsung(c: Context, tvIp: String, endereco: String) {
+        // Samsung de 2018 em diante só atende o controle na 8002 (wss); as mais antigas, na 8001.
+        emOrdem(listOf("wss://$tvIp:8002", "ws://$tvIp:8001")) { base -> conversarSamsung(c, base, tvIp, endereco) }
+    }
+
+    private fun conversarSamsung(c: Context, base: String, tvIp: String, endereco: String) {
         val token = prefs(c).getString("samsung:$tvIp", null)
         val nome = Base64.encodeToString("Saimo TV (celular)".toByteArray(), Base64.NO_WRAP)
-        val url = "ws://$tvIp:8001/api/v2/channels/samsung.remote.control?name=$nome" + (token?.let { "&token=$it" } ?: "")
+        val url = "$base/api/v2/channels/samsung.remote.control?name=$nome" + (token?.let { "&token=$it" } ?: "")
         conversar(url, null, 60_000) { ws, m ->
             when (m.optString("event")) {
                 "ms.channel.connect" -> {
@@ -238,7 +279,8 @@ internal object TvReversa {
                     // A TV não responde ao pedido de abrir: dá um tempo e segue.
                     Thread.sleep(1500); true
                 }
-                "ms.channel.unauthorized" -> throw Exception("a TV recusou")
+                "ms.channel.unauthorized" -> throw Exception("a TV recusou (em Ajustes > Geral > Gerenciador de dispositivos externos, permita o celular)")
+                "ms.channel.timeOut" -> throw Exception("ninguém aceitou o pedido na TV a tempo")
                 else -> null
             }
         }
@@ -257,8 +299,11 @@ internal object TvReversa {
                 }
             }
         }
-        // LG: a porta do SSAP aberta.
-        return runCatching { Socket().use { it.connect(InetSocketAddress(ip, 3000), 600) }; Marca.LG to "TV LG" }.getOrNull()
+        // LG: a porta do SSAP aberta (3000; nas de sistema novo, só a 3001).
+        for (porta in intArrayOf(3000, 3001)) {
+            if (runCatching { Socket().use { it.connect(InetSocketAddress(ip, porta), 600) } }.isSuccess) return Marca.LG to "TV LG"
+        }
+        return null
     }
 
     private fun lerTudo(e: InputStream, b: ByteArray) {

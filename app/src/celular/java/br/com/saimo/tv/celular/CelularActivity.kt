@@ -140,7 +140,7 @@ class CelularActivity : AppCompatActivity() {
     }
 
     private fun mostrar() {
-        todos = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela()))
+        todos = CanaisDaPessoa.peneirar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
         numeros = Categorias.ordenarFixo(todos).mapIndexed { i, c -> c.name to i + 1 }.toMap()
         val semLista = todos.isEmpty() && Enderecos.canais == null && MinhasListas.todas().isEmpty()
         vazio.visibility = if (semLista) View.VISIBLE else View.GONE
@@ -168,11 +168,35 @@ class CelularActivity : AppCompatActivity() {
         contagem.text = resources.getQuantityString(R.plurals.celular_canais, todos.size, todos.size)
     }
 
-    private fun abrir(canal: Channel) {
+    private fun abrir(canal: Channel) = CanaisDaPessoa.abrir(this, canal.name) {
         val visiveis = canais.itens
         CanaisNoAr.lista = visiveis
         startActivity(Intent(this, CelularPlayerActivity::class.java)
             .putExtra(CelularPlayerActivity.EXTRA_INDICE, visiveis.indexOf(canal).coerceAtLeast(0)))
+    }
+
+    /** Segurar o canal: na TV conectada, trancar/destrancar, ocultar. */
+    private fun opcoesDoCanal(canal: Channel) {
+        val itens = mutableListOf<br.com.saimo.tv.Painel.Item>()
+        if (ConnectCliente.conectado) itens += br.com.saimo.tv.Painel.Item(getString(R.string.celular_canal_ver_na_tv), icone = R.drawable.ic_cast) {
+            CanaisDaPessoa.abrir(this, canal.name) {
+                ConnectCliente.sintonizar(canal.name)
+                android.widget.Toast.makeText(this, getString(R.string.celular_connect_na_tv, canal.name), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        val trancado = CanaisDaPessoa.trancado(this, canal.name)
+        itens += br.com.saimo.tv.Painel.Item(
+            getString(if (trancado) R.string.celular_canal_destrancar_item else R.string.celular_canal_trancar),
+            if (trancado) null else getString(R.string.celular_canal_trancar_dica),
+            icone = if (trancado) R.drawable.ic_lock_open else R.drawable.ic_lock) {
+            CanaisDaPessoa.alternarTranca(this, canal.name) { canais.notifyDataSetChanged() }
+        }
+        itens += br.com.saimo.tv.Painel.Item(getString(R.string.celular_canal_ocultar), getString(R.string.celular_canal_ocultar_dica), icone = R.drawable.ic_block) {
+            CanaisDaPessoa.ocultar(this, canal.name)
+            android.widget.Toast.makeText(this, getString(R.string.celular_canal_ocultou, canal.name), android.widget.Toast.LENGTH_LONG).show()
+            mostrar()
+        }
+        br.com.saimo.tv.Painel.mostrar(this, canal.name, itens, subtitulo = getString(R.string.celular_canal_opcoes))
     }
 
     // ---------- tela ----------
@@ -222,7 +246,9 @@ class CelularActivity : AppCompatActivity() {
         raiz.addView(prateleira.vista)
 
         secoes = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            // Sem guardar a altura medida: medida uma vez espremida (player em paisagem por cima,
+            // teclado aberto), as pílulas ficavam fininhas para sempre, sem o texto.
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false).apply { isMeasurementCacheEnabled = false }
             adapter = pilulas
             clipToPadding = false
             setPadding(Ui.dp(context, 12f), 0, Ui.dp(context, 12f), Ui.dp(context, 6f))
@@ -558,15 +584,17 @@ class CelularActivity : AppCompatActivity() {
             }
             // Transmitir para a TV pelo Saimo Connect: um toque (direto se já conectado; senão abre a folha com as TVs).
             holder.tv.imageTintList = Ui.tingir(if (ConnectCliente.conectado) Ui.ACENTO else Ui.FRACO)
-            holder.tv.setOnClickListener { TransmitirParaTv.transmitir(this@CelularActivity, TransmitirParaTv.Conteudo.Canal(canal.name)) }
-            holder.itemView.setOnClickListener { abrir(canal) }
-            // Com a TV conectada, segurar o canal manda ele para a TV (como no app antigo).
-            holder.itemView.setOnLongClickListener {
-                if (!ConnectCliente.conectado) return@setOnLongClickListener false
-                ConnectCliente.sintonizar(canal.name)
-                android.widget.Toast.makeText(this@CelularActivity, getString(R.string.celular_connect_na_tv, canal.name), android.widget.Toast.LENGTH_SHORT).show()
-                true
+            holder.tv.setOnClickListener {
+                CanaisDaPessoa.abrir(this@CelularActivity, canal.name) { TransmitirParaTv.transmitir(this@CelularActivity, TransmitirParaTv.Conteudo.Canal(canal.name)) }
             }
+            holder.itemView.setOnClickListener { abrir(canal) }
+            // Segurar: opções do canal (na TV conectada, trancar, ocultar).
+            holder.itemView.setOnLongClickListener { opcoesDoCanal(canal); true }
+            // Cadeado ao lado do nome do canal trancado.
+            val trancado = CanaisDaPessoa.trancado(this@CelularActivity, canal.name)
+            holder.nome.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (trancado) R.drawable.ic_lock else 0, 0)
+            holder.nome.compoundDrawablePadding = Ui.dp(this@CelularActivity, 6f)
+            holder.nome.compoundDrawableTintList = Ui.tingir(Ui.SECUNDARIO)
         }
 
         override fun getItemCount() = itens.size

@@ -208,10 +208,29 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
     private var travouDesde = 0L
     private var reduziu = false
 
+    /**
+     * Tela cheia de verdade: some também a barra de navegação do celular (o tema só
+     * tira a de status). Volta com um deslize e some de novo sozinha; diálogos e a
+     * volta ao app (que a fazem reaparecer) chamam de novo por [onWindowFocusChanged].
+     */
+    private fun esconderBarras() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) esconderBarras()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         alvo = Alvo.de(intent) ?: run { finish(); return }
         setContentView(R.layout.activity_player)
+        esconderBarras()
         if (Vr.ativo) Vr.videoEmTextura(this, R.id.playerVideo)
         video = findViewById(R.id.playerVideo)
         Proporcao.aplicar(video)

@@ -269,6 +269,8 @@ internal fun assistirCanalAqui(a: androidx.appcompat.app.AppCompatActivity, nome
     val canais = br.com.saimo.tv.MinhasListas.somar(Remote.channels, false)
     val i = canais.indexOfFirst { it.name == nome }
     if (i < 0) { Toast.makeText(a, R.string.celular_cx_sem_canal, Toast.LENGTH_SHORT).show(); return }
-    CanaisNoAr.lista = canais
-    a.startActivity(Intent(a, CelularPlayerActivity::class.java).putExtra(CelularPlayerActivity.EXTRA_INDICE, i))
+    CanaisDaPessoa.abrir(a, nome) {
+        CanaisNoAr.lista = canais
+        a.startActivity(Intent(a, CelularPlayerActivity::class.java).putExtra(CelularPlayerActivity.EXTRA_INDICE, i))
+    }
 }

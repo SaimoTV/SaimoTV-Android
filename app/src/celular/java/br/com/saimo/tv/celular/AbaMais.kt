@@ -71,6 +71,10 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
         item(R.drawable.ic_radio, c.getString(R.string.celular_radios), null) { c.startActivity(Intent(c, RadiosActivity::class.java)) }
         item(R.drawable.ic_theater_comedy, c.getString(R.string.celular_novelinhas), null) { NovelinhasActivity.abrir(c) }
         separador()
+        val ocultos = CanaisDaPessoa.ocultos(c)
+        if (ocultos.isNotEmpty()) item(R.drawable.ic_block, c.getString(R.string.celular_canais_ocultos), c.getString(R.string.celular_canais_ocultos_dica, ocultos.size)) {
+            mostrarOcultos()
+        }
         item(R.drawable.ic_list, c.getString(R.string.celular_minhas_listas), null) {
             MinhasListasTela.mostrar(c, escolherArquivo) { montarItens() }
         }
@@ -102,6 +106,19 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
     }
 
     /** Linha como no TV Box: cartão escuro translúcido, ícone num quadrado ciano. */
+    /** Os canais ocultos: um toque devolve à lista. */
+    private fun mostrarOcultos() {
+        val c = tela
+        val ocultos = CanaisDaPessoa.ocultos(c).sorted()
+        if (ocultos.isEmpty()) { aoAbrir(); return }
+        br.com.saimo.tv.Painel.mostrar(c, c.getString(R.string.celular_canais_ocultos), ocultos.map { nome ->
+            br.com.saimo.tv.Painel.Item(nome, c.getString(R.string.celular_canais_ocultos_reexibir), icone = R.drawable.ic_block) {
+                CanaisDaPessoa.reexibir(c, nome)
+                aoAbrir()
+            }
+        }, aoFechar = { aoAbrir() })
+    }
+
     private fun item(icone: Int, titulo: String, detalhe: String?, aoTocar: () -> Unit) {
         val c = tela
         lista.addView(LinearLayout(c).apply {

@@ -134,7 +134,14 @@ class CelularPlayerActivity : AppCompatActivity() {
     // ---------- tocar ----------
 
     private fun tocar(i: Int, f: Int = 0) {
-        indice = (i + canais.size) % canais.size
+        val alvo = (i + canais.size) % canais.size
+        // Canal trancado (trocando para cima/baixo): só com a senha.
+        val nome = canais[alvo].name
+        if (CanaisDaPessoa.precisaSenha(this, nome)) {
+            CanaisDaPessoa.abrir(this, nome) { tocar(alvo, f) }
+            return
+        }
+        indice = alvo
         val canal = canais[indice]
         fonte = f.coerceIn(0, (canal.sources.size - 1).coerceAtLeast(0))
         tocou = false
@@ -239,6 +246,12 @@ class CelularPlayerActivity : AppCompatActivity() {
             if (!mostrar) controles.visibility = View.GONE
         }.start()
         if (mostrar && !fixo) handler.postDelayed(esconder, 4_000)
+    }
+
+    // Diálogos (brilho, proporção, fontes) e a volta ao app trazem as barras de volta: some de novo.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) telaCheia()
     }
 
     private fun telaCheia() {

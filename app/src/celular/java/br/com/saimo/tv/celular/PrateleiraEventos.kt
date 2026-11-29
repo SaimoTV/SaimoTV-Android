@@ -61,7 +61,7 @@ internal class PrateleiraEventos(private val tela: AppCompatActivity) {
             })
         })
         raiz.addView(RecyclerView(c).apply {
-            layoutManager = LinearLayoutManager(c, LinearLayoutManager.HORIZONTAL, false)
+            layoutManager = LinearLayoutManager(c, LinearLayoutManager.HORIZONTAL, false).apply { isMeasurementCacheEnabled = false }
             adapter = adaptador
             clipToPadding = false
             setPadding(Ui.dp(c, 12f), 0, Ui.dp(c, 12f), Ui.dp(c, 4f))

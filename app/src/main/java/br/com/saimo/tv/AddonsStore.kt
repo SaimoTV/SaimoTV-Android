@@ -189,8 +189,8 @@ object AddonsStore {
         val faltam = mutableListOf<Pair<String, Boolean>>()
         for (i in 0 until recebidos.length()) {
             val o = recebidos.optJSONObject(i) ?: continue
-            val url = o.optString("transportUrl", "").trim().ifEmpty { o.optString("url", "").trim() }
-            if (url.isNotEmpty() && chaveNormalizada(url) !in ja) faltam += url to o.optBoolean("habilitado", true)
+            val url = enderecoDoSync(o)
+            if (url.isNotEmpty() && chaveNormalizada(url) !in ja) faltam += url to ligadoNoSync(o)
         }
         if (faltam.isEmpty()) return
         sincronizando.launch {
@@ -199,6 +199,13 @@ object AddonsStore {
             }
         }
     }
+
+    /** Cada app grava o endereço com um nome (transportUrl, manifestUrl, url, baseUrl): vale o primeiro que vier. */
+    private fun enderecoDoSync(o: JSONObject): String =
+        listOf("transportUrl", "manifestUrl", "url", "baseUrl").map { o.optString(it, "").trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+
+    private fun ligadoNoSync(o: JSONObject): Boolean =
+        if (o.has("habilitado")) o.optBoolean("habilitado", true) else o.optBoolean("enabled", true)
 
     private val sincronizando = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
@@ -225,6 +232,13 @@ object AddonsStore {
                 put("habilitado", a.habilitado)
                 put("adicionadoEm", a.adicionadoEm)
                 put("manifesto", StremioProtocol.manifestoParaJson(a.manifesto))
+                // Os mesmos dados com os nomes do site e das TVs: quem lê só um dos nomes também enxerga o add-on.
+                put("url", a.transportUrl)
+                put("manifestUrl", a.transportUrl)
+                put("name", a.manifesto.name)
+                put("enabled", a.habilitado)
+                put("addedAt", a.adicionadoEm)
+                put("manifest", StremioProtocol.manifestoParaJson(a.manifesto))
             })
         }
     }
@@ -232,8 +246,8 @@ object AddonsStore {
     fun deJsonArray(arr: JSONArray): List<AddonInstalado> = buildList(arr.length()) {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val transportUrl = o.optString("transportUrl", "").trim()
-            val manifestoObj = o.optJSONObject("manifesto") ?: continue
+            val transportUrl = enderecoDoSync(o)
+            val manifestoObj = o.optJSONObject("manifesto") ?: o.optJSONObject("manifest") ?: continue
             if (transportUrl.isEmpty()) continue
             val manifesto = runCatching {
                 StremioProtocol.interpretarManifesto(manifestoObj.toString())
@@ -243,8 +257,8 @@ object AddonsStore {
                     id = o.optString("id", manifesto.id).ifBlank { manifesto.id },
                     transportUrl = transportUrl,
                     manifesto = manifesto,
-                    habilitado = o.optBoolean("habilitado", true),
-                    adicionadoEm = o.optLong("adicionadoEm", 0L),
+                    habilitado = ligadoNoSync(o),
+                    adicionadoEm = o.optLong("adicionadoEm", o.optLong("addedAt", 0L)),
                 )
             )
         }

@@ -591,3 +591,19 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
 - Fora da tela o filme/canal não toca mais (sessão de mídia solta no `onStop`).
 - Sincronia de conta: addons que chegam sem manifesto (ou que o aparelho não entende) são instalados
   pelo endereço, em vez de ficarem de fora.
+
+## 3.5.2
+
+- Celular: segurar um canal abre as opções — **Trancar canal** (só abre com a senha
+  do controle parental, padrão 0000; vale também ao trocar de canal no player e nos
+  Eventos) e **Ocultar canal** (some da lista e dos favoritos; volta em Mais > Canais
+  ocultos). Por perfil, em `CanaisDaPessoa`.
+- Celular: barra de navegação some nos players de filme/série e ao vivo (e volta a
+  sumir depois de diálogos).
+- Celular: pílulas de categoria não ficam mais achatadas depois de abrir um jogo
+  (RecyclerView sem cache de medida).
+- Celular: capa dos favoritos pelo nome com ano.
+- Saimo Connect com TVs LG/Samsung: LG também pela porta 3001 (wss) e Samsung pela
+  8002 (wss), para TVs de sistema novo.
+- Add-ons na sincronia: lê e grava os nomes de campo de todos os apps; add-on sem
+  manifesto é instalado pelo endereço.
