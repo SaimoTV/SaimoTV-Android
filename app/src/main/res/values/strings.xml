@@ -499,4 +499,11 @@
     <string name="grade_vistos_nao">Só os que não assisti</string>
     <string name="grade_vistos_so_curto">Só assistidos</string>
     <string name="grade_vistos_nao_curto">Não assistidos</string>
+    <string name="proporcao_titulo">Proporção da tela</string>
+    <string name="proporcao_ajustar">Ajustar</string>
+    <string name="proporcao_ajustar_dica">A imagem inteira, com faixas pretas se preciso</string>
+    <string name="proporcao_preencher">Preencher</string>
+    <string name="proporcao_preencher_dica">Sem faixas: corta um pouco das bordas</string>
+    <string name="proporcao_esticar">Esticar</string>
+    <string name="proporcao_esticar_dica">Estica a imagem até as bordas da tela</string>
 </resources>

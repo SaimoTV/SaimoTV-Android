@@ -82,6 +82,8 @@ android {
         create("celular") {
             dimension = "aparelho"
             applicationId = "com.saimo.tv"
+            // A Proteção Automática da Google Play exige Android 7 (24) ou mais novo.
+            minSdk = 24
             // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
             versionCode = 30500
             versionName = "3.5.0"

@@ -279,6 +279,7 @@ class CelularPlayerActivity : AppCompatActivity() {
         video = PlayerView(this).apply {
             useController = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            br.com.saimo.tv.Proporcao.aplicar(this)
             setShutterBackgroundColor(0xFF000000.toInt())
         }
         raiz.addView(video, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -332,6 +333,7 @@ class CelularPlayerActivity : AppCompatActivity() {
         fontes = icone(R.drawable.ic_swap, getString(R.string.opcoes_fontes)) { escolherFonte() }
         topo.addView(fontes)
         topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
+        topo.addView(icone(R.drawable.ic_aspect_ratio, getString(R.string.proporcao_titulo)) { br.com.saimo.tv.Proporcao.escolher(this, video) })
         topo.addView(icone(R.drawable.ic_brightness, getString(R.string.brilho_titulo)) { br.com.saimo.tv.Brilho.escolher(this) })
         // Com a TV conectada pelo Saimo Connect: manda este canal para ela.
         // Sem TV conectada o botão também aparece: abre a folha com as TVs da rede.

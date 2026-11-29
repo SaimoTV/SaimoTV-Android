@@ -333,6 +333,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
                 AudioInteligente.aplicar(this)
             }
         playerView.player = player
+        Proporcao.aplicar(playerView)
         playerView.useController = false
 
         // A sessão é o que expõe o app pro Assistant (Mi Box) e pra Alexa
@@ -1210,6 +1211,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             },
             Painel.Item(getString(R.string.player_audio_legenda), icone = R.drawable.ic_subtitles) { Faixas.audioELegenda(this, player) },
             Painel.Item(getString(R.string.player_qualidade), icone = R.drawable.ic_hd) { Faixas.qualidade(this, player) },
+            Proporcao.item(this, playerView),
             Brilho.item(this),
             if (canal.sources.size > 1) Painel.Item(getString(R.string.opcoes_fontes),
                 getString(R.string.opcoes_fontes_dica, canal.sources.size), icone = R.drawable.ic_swap) { escolherFonte(current) } else null,

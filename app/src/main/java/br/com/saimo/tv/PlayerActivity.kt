@@ -212,6 +212,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         setContentView(R.layout.activity_player)
         if (Vr.ativo) Vr.videoEmTextura(this, R.id.playerVideo)
         video = findViewById(R.id.playerVideo)
+        Proporcao.aplicar(video)
         carregando = findViewById(R.id.playerCarregando)
         // Enquanto a logo do título não chega, o do Saimo.
         findViewById<LogoCarregando>(R.id.playerLogoCarregando)
@@ -1417,6 +1418,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             p?.pause()
         }
         botao(getString(R.string.player_qualidade), "qualidade", R.drawable.ic_hd) { painelQualidade() }
+        botao(getString(R.string.proporcao_titulo), "proporcao", R.drawable.ic_aspect_ratio) { Proporcao.escolher(this, video) }
         botao(getString(R.string.brilho_titulo), "brilho", R.drawable.ic_brightness) { Brilho.escolher(this) }
         botao(getString(R.string.player_recomecar), "inicio", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
     }
