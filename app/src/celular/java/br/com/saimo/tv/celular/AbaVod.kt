@@ -164,7 +164,10 @@ internal class AbaVod(private val tela: AppCompatActivity) {
     private fun continuar(): Fileira? {
         val itens = Progresso.emAndamento(tela).take(20).map { a ->
             val e = a.endereco
-            Poster(e?.alvo ?: Alvo(a.nome, a.serie, ""), "", titulo = Generos.semAno(a.nome),
+            // A capa vem do catálogo (por título e tipo), como na TV Box. Procurar no TMDB pelo
+            // nome trazia capa de outro título (e até de filme no lugar de série).
+            val capa = listOfNotNull(e?.titulo, a.nome, Generos.semAno(a.nome)).firstNotNullOfOrNull { Generos.capa(it, a.serie) }.orEmpty()
+            Poster(e?.alvo ?: Alvo(a.nome, a.serie, ""), capa, titulo = Generos.semAno(a.nome),
                 detalhe = if (a.serie) a.rotulo.substringAfter(" · ", "").ifBlank { null } else null,
                 progresso = a.fracao.takeIf { it > 0f },
                 aoTocar = {
