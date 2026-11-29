@@ -47,8 +47,8 @@ android {
         // Build da loja (Google Play): sem Apoie, Addons/Debrid, atualização por APK nem os
         // endereços prontos do Saimo. Ligado pelo tipo de build `loja`.
         buildConfigField("boolean", "LOJA", "false")
-        versionCode = 30400
-        versionName = "3.4.0"
+        versionCode = 30500
+        versionName = "3.5.0"
     }
 
     signingConfigs {
