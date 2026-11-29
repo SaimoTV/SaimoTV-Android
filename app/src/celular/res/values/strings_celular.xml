@@ -441,7 +441,7 @@ Canal: %2$s</string>
     <!-- Canais trancados e ocultos (segurar o canal) -->
     <string name="celular_canal_opcoes">Opções do canal</string>
     <string name="celular_canal_trancar">Trancar canal</string>
-    <string name="celular_canal_trancar_dica">Só abre com a senha do controle parental (padrão 0000)</string>
+    <string name="celular_canal_trancar_dica">Só abre com a senha do controle parental</string>
     <string name="celular_canal_destrancar_item">Destrancar canal</string>
     <string name="celular_canal_ocultar">Ocultar canal</string>
     <string name="celular_canal_ocultar_dica">Some da lista; volta em Mais &gt; Canais ocultos</string>
