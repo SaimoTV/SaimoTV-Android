@@ -83,8 +83,8 @@ android {
             dimension = "aparelho"
             applicationId = "com.saimo.tv"
             // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
-            versionCode = 30401
-            versionName = "3.4.1"
+            versionCode = 30500
+            versionName = "3.5.0"
             if (chaveCelular.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("celular")
         }
     }
