@@ -100,6 +100,8 @@ class GradeActivity : TelaComMenu() {
     private var idadeMax: Int? = null
     private var notaMin = 0
     private var paisFiltro: String? = null
+    /// 0 todos, 1 só os já assistidos, 2 só os não assistidos.
+    private var vistosFiltro = 0
     private val adaptador = Capas()
     private var colunas = 5
     private val adaptadorLetras = Letras()
@@ -139,6 +141,7 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradeAno).setOnClickListener { escolherAno() }
         findViewById<TextView>(R.id.gradeIdade).setOnClickListener { escolherIdade() }
         findViewById<TextView>(R.id.gradeNota).setOnClickListener { escolherNota() }
+        findViewById<TextView>(R.id.gradeVistos).setOnClickListener { escolherVistos() }
         findViewById<TextView>(R.id.gradePais).setOnClickListener { escolherPais() }
         findViewById<TextView>(R.id.gradeOrdem).setOnClickListener {
             val opcoes = mutableListOf(Ordem.NOVOS to R.string.grade_novos, Ordem.AZ to R.string.grade_az)
@@ -235,6 +238,10 @@ class GradeActivity : TelaComMenu() {
                     (paisFiltro?.let { p -> d?.pais == p } ?: true)
             }
         }
+        if (vistosFiltro != 0) {
+            val assistidos = Progresso.titulosAssistidos(this)
+            lista = lista.filter { Progresso.foiAssistido(assistidos, it.alvo.titulo, it.alvo.serie) == (vistosFiltro == 1) }
+        }
         // O mesmo filme em duas pastas ("A Guerra dos Mundos" e "A Guerra dos
         // Mundos (2025)") aparece uma vez só. Nos favoritos fica como foi marcado.
         if (tipo != FAVORITOS) {
@@ -310,6 +317,12 @@ class GradeActivity : TelaComMenu() {
             Icones.fim(this, R.drawable.ic_dropdown)
             visibility = if (comFiltros) View.VISIBLE else View.GONE
         }
+        findViewById<TextView>(R.id.gradeVistos).apply {
+            text = getString(R.string.grade_vistos, getString(when (vistosFiltro) {
+                1 -> R.string.grade_vistos_so_curto; 2 -> R.string.grade_vistos_nao_curto; else -> R.string.vod_todos }))
+            Icones.fim(this, R.drawable.ic_dropdown)
+            visibility = if (tipo != EXTRAS) View.VISIBLE else View.GONE
+        }
         findViewById<TextView>(R.id.gradeNota).apply {
             text = getString(R.string.grade_nota, if (notaMin > 0) getString(R.string.grade_nota_min, notaMin) else getString(R.string.grade_qualquer))
             Icones.fim(this, R.drawable.ic_dropdown)
@@ -344,6 +357,13 @@ class GradeActivity : TelaComMenu() {
         val opcoes = listOf<Pair<String?, String>>(null to getString(R.string.vod_todos)) + InfoDosTitulos.paises
         Painel.mostrar(this, "País", opcoes.map { (codigo, nome) ->
             Painel.Item(nome, marcado = paisFiltro == codigo) { paisFiltro = codigo; aplicar() }
+        })
+    }
+
+    private fun escolherVistos() {
+        val opcoes = listOf(0 to getString(R.string.vod_todos), 1 to getString(R.string.grade_vistos_so), 2 to getString(R.string.grade_vistos_nao))
+        Painel.mostrar(this, getString(R.string.grade_vistos, "").trim(' ', ':'), opcoes.map { (n, rotulo) ->
+            Painel.Item(rotulo, marcado = vistosFiltro == n) { vistosFiltro = n; aplicar() }
         })
     }
 

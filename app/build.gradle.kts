@@ -38,6 +38,9 @@ android {
         // Até a 2.0.2 era o 5 (21); quem ainda tem Android 5 fica na 2.0.2.
         minSdk = 23
         targetSdk = 37
+        // Build da loja (Google Play): sem Apoie, Addons/Debrid, atualização por APK nem os
+        // endereços prontos do Saimo. Ligado pelo tipo de build `loja`.
+        buildConfigField("boolean", "LOJA", "false")
         versionCode = 30400
         versionName = "3.4.0"
     }
@@ -79,6 +82,9 @@ android {
         create("celular") {
             dimension = "aparelho"
             applicationId = "com.saimo.tv"
+            // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
+            versionCode = 30401
+            versionName = "3.4.1"
             if (chaveCelular.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("celular")
         }
     }
@@ -93,6 +99,12 @@ android {
             // celular. Sem o arquivo dela (outra máquina), a de depuração —
             // serve para compilar, mas o APK publicado tem de sair daqui.
             signingConfig = null
+        }
+        // `./gradlew bundleCelularLoja`: o pacote para a Google Play.
+        create("loja") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "LOJA", "true")
         }
         debug {
             // Igual à publicada: instalar o teste por cima da versão de

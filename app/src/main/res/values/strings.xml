@@ -492,4 +492,11 @@
     <string name="novelinhas_anterior">Episódio anterior</string>
     <string name="novelinhas_proximo">Próximo episódio</string>
     <string name="novelinhas_lista">Episódios</string>
+    <string name="brilho_titulo">Brilho</string>
+    <string name="brilho_nivel">%1$d%%</string>
+    <string name="grade_vistos">Assistidos: %1$s</string>
+    <string name="grade_vistos_so">Só os que já assisti</string>
+    <string name="grade_vistos_nao">Só os que não assisti</string>
+    <string name="grade_vistos_so_curto">Só assistidos</string>
+    <string name="grade_vistos_nao_curto">Não assistidos</string>
 </resources>

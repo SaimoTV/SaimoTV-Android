@@ -666,6 +666,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             // TV ao vivo não tem pausa. (O sistema pausa sozinho se perder foco de áudio, por ex).
             if (!playWhenReady && !emSegundoPlano) {
                 player.playWhenReady = true
+            } else if (playWhenReady && emSegundoPlano) {
+                // Troca de fonte que termina depois do app minimizado: não toca escondido.
+                player.playWhenReady = false
             }
         }
 
@@ -782,6 +785,12 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     event.startTracking()
                     okSegurado = false
                     okApertado = true
+                } else if (event != null && event.repeatCount >= 2 && okApertado && !okSegurado &&
+                    listPanel.visibility != View.VISIBLE && !isModoRadio) {
+                    // Controles que repetem a tecla em vez de avisar "segurou":
+                    // sem isto o onKeyLongPress nunca vinha e as opções não abriam.
+                    okSegurado = true
+                    opcoes()
                 }
                 true
             }
@@ -1201,6 +1210,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             },
             Painel.Item(getString(R.string.player_audio_legenda), icone = R.drawable.ic_subtitles) { Faixas.audioELegenda(this, player) },
             Painel.Item(getString(R.string.player_qualidade), icone = R.drawable.ic_hd) { Faixas.qualidade(this, player) },
+            Brilho.item(this),
             if (canal.sources.size > 1) Painel.Item(getString(R.string.opcoes_fontes),
                 getString(R.string.opcoes_fontes_dica, canal.sources.size), icone = R.drawable.ic_swap) { escolherFonte(current) } else null,
             Painel.Item(getString(R.string.ajustes_timer),
@@ -1607,6 +1617,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         Painel.mostrar(this, getString(R.string.multi_tela), listOf(
             Painel.Item(getString(R.string.opcoes_canais), icone = R.drawable.ic_list) { openList() },
             Painel.Item(getString(R.string.multi_tela_sair), icone = R.drawable.ic_close) { sairDaMultiTela() },
+            Brilho.item(this),
             Painel.Item(getString(R.string.connect_titulo),
                 getString(R.string.connect_ip_pin, Connect.obterIpLocal(), Connect.pinAtual),
                 icone = R.drawable.ic_cast) { mostrarDialogoConectar() },
@@ -2006,6 +2017,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
     override fun onStart() {
         super.onStart()
+        Brilho.aplicar(this)
         Connect.listener = this
         Connect.notificarMudancaDeEstado()
         emSegundoPlano = false

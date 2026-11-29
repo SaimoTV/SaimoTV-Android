@@ -52,7 +52,7 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
             text = c.getString(R.string.celular_mais)
             setPadding(Ui.dp(c, 20f), Ui.dp(c, 14f), Ui.dp(c, 20f), Ui.dp(c, 10f))
         })
-        apoie()
+        if (!br.com.saimo.tv.BuildConfig.LOJA) apoie()
         val perfil = Perfis.ativo()
         item(R.drawable.ic_edit_perfil, c.getString(R.string.celular_perfil, perfil.nome), c.getString(R.string.celular_perfil_trocar)) {
             PerfisActivity.abrir(c)
@@ -74,7 +74,7 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
         item(R.drawable.ic_list, c.getString(R.string.celular_minhas_listas), null) {
             MinhasListasTela.mostrar(c, escolherArquivo) { montarItens() }
         }
-        item(R.drawable.ic_apps, c.getString(R.string.celular_addons), null) { AddonsTela.abrir(c) }
+        if (!br.com.saimo.tv.BuildConfig.LOJA) item(R.drawable.ic_apps, c.getString(R.string.celular_addons), null) { AddonsTela.abrir(c) }
         item(R.drawable.ic_brightness, c.getString(R.string.celular_acessibilidade), null) { AcessibilidadeActivity.abrir(c) }
         item(R.drawable.ic_settings, c.getString(R.string.celular_ajustes), null) { c.startActivity(Intent(c, AjustesActivity::class.java)) }
     }

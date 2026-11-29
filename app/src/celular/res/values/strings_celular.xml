@@ -60,6 +60,8 @@
     <string name="celular_downloads_dica">Filmes e episódios para ver sem internet</string>
     <string name="celular_downloads_vazio">Nada baixado ainda. Na ficha de um filme ou num episódio, toque em Baixar.</string>
     <string name="celular_baixar">Baixar</string>
+    <string name="celular_baixar_qual_fonte">Baixar de qual fonte?</string>
+    <string name="celular_fonte_n">Fonte %1$d</string>
     <string name="celular_baixando_curto">Baixando… (ver downloads)</string>
     <string name="celular_assistir_baixado">Baixado · assistir sem internet</string>
     <string name="celular_baixado">Baixado · %s</string>
@@ -422,4 +424,18 @@ Canal: %2$s</string>
     <string name="celular_cancelar">Cancelar</string>
     <string name="celular_jogos_agora">Jogos ao vivo agora</string>
     <string name="celular_tv_encontrada">TV encontrada: %1$s · Conectar</string>
+    <string name="celular_o_que_mostrar">O que mostrar</string>
+    <string name="celular_o_que_mostrar_dica">O que ficar desligado some de tudo, até da busca</string>
+    <string name="celular_filtrar">Filtrar</string>
+    <string name="celular_limpar_filtros">Limpar filtros</string>
+    <string name="celular_tudo_ligado">Tudo ligado</string>
+    <string name="celular_nada_ligado">Nada ligado</string>
+    <string name="celular_eventos_jogos">Eventos (jogos ao vivo)</string>
+    <string name="celular_pais">País</string>
+    <string name="celular_filtros_ativos">Filtros: %1$s</string>
+    <string name="celular_sem_programacao">Sem informação de programação</string>
+    <string name="celular_programacao_de">Programação · %1$s</string>
+    <string name="celular_no_ar">No ar</string>
+    <string name="celular_falta_m">faltam %1$d min</string>
+    <string name="celular_falta_hm">faltam %1$dh%2$02d</string>
 </resources>

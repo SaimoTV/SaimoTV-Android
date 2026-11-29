@@ -27,6 +27,8 @@ internal data class Poster(
     val detalhe: String? = null,
     val progresso: Float? = null,
     val aoTocar: (() -> Unit)? = null,
+    /** Logo de canal: cartão largo com a imagem inteira (sem cortar), em vez de capa 2:3. */
+    val logo: Boolean = false,
 )
 
 /** Uma fileira com título e capas na horizontal. */
@@ -64,9 +66,12 @@ internal class CapasAdapter(
         var pedido: String? = null
     }
 
+    override fun getItemViewType(position: Int) = if (itens[position].logo) 1 else 0
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val c = parent.context
-        val largura = Ui.dp(c, larguraDp)
+        val logo = viewType == 1
+        val largura = Ui.dp(c, if (logo) larguraDp * 1.05f else larguraDp)
         val coluna = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = RecyclerView.LayoutParams(largura, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -80,14 +85,17 @@ internal class CapasAdapter(
         }
         quadro.addView(Ui.texto(c, 30f, Ui.SECUNDARIO, negrito = true).apply { tag = "ini"; gravity = Gravity.CENTER },
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        quadro.addView(ImageView(c).apply { tag = "img"; scaleType = ImageView.ScaleType.CENTER_CROP },
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        quadro.addView(ImageView(c).apply {
+            tag = "img"
+            if (logo) { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(Ui.dp(c, 12f), Ui.dp(c, 12f), Ui.dp(c, 12f), Ui.dp(c, 12f)) }
+            else scaleType = ImageView.ScaleType.CENTER_CROP
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         quadro.addView(ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply {
             tag = "bar"; max = 1000
             progressTintList = Ui.tingir(Ui.ACENTO)
             progressBackgroundTintList = Ui.tingir(0x66000000)
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 4f), Gravity.BOTTOM))
-        coluna.addView(quadro, LinearLayout.LayoutParams(largura, (largura * 1.5f).toInt()))
+        coluna.addView(quadro, LinearLayout.LayoutParams(largura, (largura * (if (logo) 0.66f else 1.5f)).toInt()))
         coluna.addView(Ui.texto(c, 13f).apply {
             tag = "tit"; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, Ui.dp(c, 6f), 0, 0)

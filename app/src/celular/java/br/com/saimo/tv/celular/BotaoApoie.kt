@@ -26,6 +26,7 @@ internal object BotaoApoie {
     private val CORES = intArrayOf(0xFFFF4D8D.toInt(), 0xFFA855F7.toInt(), 0xFF3B82F6.toInt(), 0xFF14B8A6.toInt(), 0xFFF59E0B.toInt(), 0xFFFF4D8D.toInt())
 
     fun criar(c: Context): View {
+        if (br.com.saimo.tv.BuildConfig.LOJA) return View(c).apply { visibility = View.GONE }
         val lado = Ui.dp(c, 40f)
         val halo = View(c).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(CORES[0]) }; alpha = 0f }
         val fundo = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(CORES[0]) }

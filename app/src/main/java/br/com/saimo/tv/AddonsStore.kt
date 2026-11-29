@@ -3,6 +3,7 @@ package br.com.saimo.tv
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -182,7 +183,24 @@ object AddonsStore {
     fun mesclarDoSync(recebidos: JSONArray) {
         val remotos = deJsonArray(recebidos)
         atualizarLista { locais -> mesclarListas(locais, remotos) }
+        // Os que chegaram sem manifesto (ou com um que este aparelho não entende) não
+        // podem ficar de fora: pega-se o manifesto do endereço, aqui mesmo, e instala.
+        val ja = listar().map { chaveNormalizada(it.transportUrl) }.toSet()
+        val faltam = mutableListOf<Pair<String, Boolean>>()
+        for (i in 0 until recebidos.length()) {
+            val o = recebidos.optJSONObject(i) ?: continue
+            val url = o.optString("transportUrl", "").trim().ifEmpty { o.optString("url", "").trim() }
+            if (url.isNotEmpty() && chaveNormalizada(url) !in ja) faltam += url to o.optBoolean("habilitado", true)
+        }
+        if (faltam.isEmpty()) return
+        sincronizando.launch {
+            for ((url, ligado) in faltam) {
+                runCatching { instalar(url) }.onSuccess { a -> if (!ligado) alternar(a.transportUrl, false) }
+            }
+        }
     }
+
+    private val sincronizando = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     fun mesclarListas(
         locais: List<AddonInstalado>,

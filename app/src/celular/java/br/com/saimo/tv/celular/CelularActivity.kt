@@ -78,7 +78,7 @@ class CelularActivity : AppCompatActivity() {
         // Com dois perfis ou mais: "Quem está assistindo?" (a tela do TV Box, por toque).
         if (savedInstanceState == null && br.com.saimo.tv.Perfis.deveEscolherAoAbrir()) br.com.saimo.tv.PerfisActivity.abrir(this)
         // Versão nova (arquivos.celular no versao.json): oferece ao abrir.
-        else if (savedInstanceState == null) atualizacao.ofertar()
+        else if (savedInstanceState == null && !br.com.saimo.tv.BuildConfig.LOJA) atualizacao.ofertar()
     }
 
     private val atualizacao by lazy {
@@ -305,47 +305,13 @@ class CelularActivity : AppCompatActivity() {
         camada.addView(botaoControle, FrameLayout.LayoutParams(Ui.dp(this, 58f), Ui.dp(this, 58f), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = Ui.dp(this@CelularActivity, 18f); bottomMargin = Ui.dp(this@CelularActivity, 96f)
         })
-        // O aviso "TV encontrada": aparece assim que o app acha uma TV na rede, com o nome e o botão de conectar.
-        avisoDeTv = Ui.texto(this, 14f, Ui.sobre(Ui.ACENTO), negrito = true).apply {
-            gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_cast, 0, 0, 0)
-            compoundDrawableTintList = Ui.tingir(Ui.sobre(Ui.ACENTO)); compoundDrawablePadding = Ui.dp(this@CelularActivity, 8f)
-            background = Ui.fundo(Ui.ACENTO, 22f, context)
-            setPadding(Ui.dp(context, 16f), Ui.dp(context, 11f), Ui.dp(context, 18f), Ui.dp(context, 11f))
-            elevation = Ui.dp(context, 8f).toFloat()
-            Ui.tocavel(this)
-            setOnClickListener {
-                // Conectar já: parear (a TV pode pedir o código) e abrir a gaveta do controle.
-                ConnectCliente.encontradas.values.firstOrNull()?.let { tv -> ConnectCliente.conectar(tv) }
-                avisoDispensado = true; atualizarAvisoDeTv()
-                startActivity(Intent(this@CelularActivity, RemotoActivity::class.java))
-            }
-        }
-        camada.addView(avisoDeTv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = Ui.dp(this@CelularActivity, 84f); bottomMargin = Ui.dp(this@CelularActivity, 108f)
-        })
         return camada
     }
 
     private var botaoControle: BotaoControle? = null
-    private var avisoDeTv: TextView? = null
-    private var avisoDispensado = false
     private val ouvinteConnect = object : ConnectCliente.Ouvinte {
-        override fun aoMudar() { botaoControle?.atualizar(); atualizarAvisoDeTv() }
+        override fun aoMudar() { botaoControle?.atualizar() }
     }
-
-    /** "Conectar a <TV>": só enquanto há TV achada e nenhuma conectada; some sozinho depois de uns segundos. */
-    private fun atualizarAvisoDeTv() {
-        val v = avisoDeTv ?: return
-        val tv = ConnectCliente.encontradas.values.firstOrNull()
-        val mostrar = tv != null && !ConnectCliente.conectado && ConnectCliente.situacao == ConnectCliente.Situacao.DESCONECTADO && !avisoDispensado
-        if (mostrar && v.visibility != View.VISIBLE) {
-            v.text = getString(R.string.celular_tv_encontrada, tv!!.nome); v.alpha = 0f; v.visibility = View.VISIBLE
-            v.animate().alpha(1f).setDuration(250).start()
-            v.removeCallbacks(esconderAviso); v.postDelayed(esconderAviso, 15_000)
-        } else if (!mostrar && v.visibility == View.VISIBLE) v.visibility = View.GONE
-    }
-    private val esconderAviso = Runnable { avisoDispensado = true; atualizarAvisoDeTv() }
 
     private val repetirBusca = object : Runnable {
         override fun run() {
@@ -358,11 +324,11 @@ class CelularActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         ConnectCliente.assinar(ouvinteConnect)
-        botaoControle?.atualizar(); atualizarAvisoDeTv()
+        botaoControle?.atualizar()
         // Achar a TV na rede sozinho, sem a pessoa abrir o controle antes (Android 17 pede a permissão de rede local).
         if (Build.VERSION.SDK_INT >= 37 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 8)
-        else { avisoDispensado = false; if (!ConnectCliente.conectado) ConnectCliente.procurar() }
+        else { if (!ConnectCliente.conectado) ConnectCliente.procurar() }
         botaoControle?.removeCallbacks(repetirBusca); botaoControle?.postDelayed(repetirBusca, 30_000)
     }
 

@@ -193,9 +193,24 @@ class CelularFichaActivity : AppCompatActivity() {
         }
     }
 
+    /** Com mais de uma fonte, pergunta qual baixar (versão e servidor); com uma só, baixa direto. */
     private fun pedirDownload(r: Titulos.Resolvido, ep: Titulos.Ep?) {
+        val fontes = ep?.fontes ?: r.filme?.fontes
+        val lista = if (fontes != null) Baixados.opcoes(fontes) else emptyList()
+        if (lista.size <= 1) { comecarDownload(r, ep, lista.firstOrNull()); return }
+        val porVersao = lista.groupBy { it.versao }
+        br.com.saimo.tv.Painel.mostrar(this, getString(R.string.celular_baixar_qual_fonte), lista.map { o ->
+            val n = porVersao[o.versao].orEmpty().indexOf(o) + 1
+            val host = runCatching { android.net.Uri.parse(o.url).host?.removePrefix("www.") }.getOrNull().orEmpty()
+            br.com.saimo.tv.Painel.Item(Titulos.rotulo(o.versao) + " · " + getString(R.string.celular_fonte_n, n), host.ifBlank { null }, icone = R.drawable.ic_arrow_down) {
+                comecarDownload(r, ep, o)
+            }
+        })
+    }
+
+    private fun comecarDownload(r: Titulos.Resolvido, ep: Titulos.Ep?, escolhida: Baixados.Opcao?) {
         lifecycleScope.launch(semDerrubar) {
-            val ok = Baixados.baixar(this@CelularFichaActivity, r, ep, capaUrl)
+            val ok = Baixados.baixar(this@CelularFichaActivity, r, ep, capaUrl, escolhida)
             Toast.makeText(this@CelularFichaActivity, if (ok) R.string.celular_download_comecou else R.string.celular_sem_baixavel, Toast.LENGTH_LONG).show()
             atualizarBaixar(r)
             if (r.serie) mostrarTemporada(temporadaAberta)

@@ -57,6 +57,8 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             if (!rapido) carregando.visibility = View.VISIBLE
             Generos.carregar(tela)
             CategoriasVod.carregar(tela)
+            // Ano, idade, nota e país dos títulos: os filtros da engrenagem.
+            launch(semDerrubar) { br.com.saimo.tv.InfoDosTitulos.carregar(tela) }
             val lista = mutableListOf<Fileira>()
             val destaques = Destaques.filas(tela)
             // O destaque do topo, como na TV Box: os primeiros títulos em alta, largos.
@@ -88,6 +90,15 @@ internal class AbaVod(private val tela: AppCompatActivity) {
                     if (itens.isNotEmpty()) lista += Fileira(f.titulo, itens)
                 }
             }
+            val filtrada = if (FiltroDoOnDemand.ativo) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                FiltroDoOnDemand.prepararVistos(tela)
+                lista.mapNotNull { f ->
+                    if (f.categorias != null) return@mapNotNull f
+                    val itens = f.itens.filter { FiltroDoOnDemand.passa(it.alvo.titulo, it.alvo.serie, it.alvo.ano.toIntOrNull() ?: 0) }
+                    if (itens.isEmpty()) null else f.copy(itens = itens)
+                }
+            } else lista
+            if (filtrada !== lista) { val nova = filtrada.toList(); lista.clear(); lista.addAll(nova) }
             carregando.visibility = View.GONE
             val semNada = lista.isEmpty() && destaques.isEmpty() && Vod.entradas(tela).isEmpty() && !AddonsStore.temAtivo()
             vazio.visibility = if (semNada) View.VISIBLE else View.GONE
@@ -149,13 +160,20 @@ internal class AbaVod(private val tela: AppCompatActivity) {
         saida
     }
 
+    /** O mesmo "Continuar" do TV Box: as mesmas regras, a mesma ordem, e tocar retoma (série terminada vai ao próximo episódio). */
     private fun continuar(): Fileira? {
-        val itens = Progresso.emAndamento(tela).mapNotNull { a ->
-            val e = a.endereco ?: return@mapNotNull null
-            if (a.terminado && !e.serie) return@mapNotNull null
-            Poster(e.alvo, "", titulo = Generos.semAno(a.nome), detalhe = if (e.serie) a.rotulo.substringAfter(" · ", "") else null,
-                progresso = a.fracao.takeIf { it > 0f })
-        }.take(20)
+        val itens = Progresso.emAndamento(tela).take(20).map { a ->
+            val e = a.endereco
+            Poster(e?.alvo ?: Alvo(a.nome, a.serie, ""), "", titulo = Generos.semAno(a.nome),
+                detalhe = if (a.serie) a.rotulo.substringAfter(" · ", "").ifBlank { null } else null,
+                progresso = a.fracao.takeIf { it > 0f },
+                aoTocar = {
+                    if (e != null) {
+                        val ep = if (a.terminado) a.episodio + 1 else a.episodio
+                        br.com.saimo.tv.PlayerActivity.abrir(tela, e.alvo, a.temporada, ep)
+                    } else BuscaActivity.abrir(tela, Generos.semAno(a.titulo))
+                })
+        }
         return if (itens.isEmpty()) null else Fileira(tela.getString(R.string.celular_continuar), itens)
     }
 
@@ -171,6 +189,11 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             text = c.getString(R.string.menu_on_demand)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         topo.addView(BotaoApoie.criar(c))
+        engrenagem = botaoRedondo(R.drawable.ic_settings, c.getString(R.string.celular_o_que_mostrar)) {
+            FiltroDoOnDemand.abrir(c) { atualizarEngrenagem(); carregar(rapido = true) }
+        }
+        topo.addView(engrenagem)
+        atualizarEngrenagem()
         topo.addView(botaoRedondo(R.drawable.ic_search, c.getString(R.string.celular_buscar)) { BuscaActivity.abrir(c) })
         raiz.addView(topo)
 
@@ -206,6 +229,13 @@ internal class AbaVod(private val tela: AppCompatActivity) {
         miolo.addView(vazio, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         raiz.addView(miolo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return raiz
+    }
+
+    private lateinit var engrenagem: ImageView
+
+    /** Engrenagem acesa (ciano) enquanto há filtro ligado. */
+    private fun atualizarEngrenagem() {
+        engrenagem.imageTintList = Ui.tingir(if (FiltroDoOnDemand.ativo) Ui.ACENTO else Ui.TEXTO)
     }
 
     private fun botaoRedondo(icone: Int, descricao: String, aoTocar: () -> Unit) = ImageView(tela).apply {

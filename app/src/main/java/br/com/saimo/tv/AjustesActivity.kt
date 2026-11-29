@@ -172,13 +172,14 @@ class AjustesActivity : TelaComMenu() {
                     MinhasListasTela.abrirLista(this@AjustesActivity, l, ::pedirArquivo) { redesenhar() }
                 })
             }
-            add(Opcao("Adicionar lista", { "Link M3U, usuário e senha, ou arquivo" }, destaque = listas.isEmpty()) {
+            if (BuildConfig.FLAVOR != "celular") add(Opcao("Adicionar lista", { "Link M3U, usuário e senha, ou arquivo" }, destaque = listas.isEmpty()) {
                 MinhasListasTela.mostrar(this@AjustesActivity, ::pedirArquivo) { redesenhar() }
             })
-            add(Opcao("Endereços das listas do Saimo", { Listas.resumo(this@AjustesActivity) }) {
+            if (!BuildConfig.LOJA) add(Opcao("Endereços das listas do Saimo", { Listas.resumo(this@AjustesActivity) }) {
                 ListasDialogo.mostrar(this@AjustesActivity) { redesenhar() }
             })
-            add(Opcao("O que mostrar no On Demand", { resumoOnDemand() }) { abrirCategoria(oQueMostrar()) })
+            // No celular o filtro mora na engrenagem do On Demand.
+            if (BuildConfig.FLAVOR != "celular") add(Opcao("O que mostrar no On Demand", { resumoOnDemand() }) { abrirCategoria(oQueMostrar()) })
         }
     }
 
@@ -223,7 +224,7 @@ class AjustesActivity : TelaComMenu() {
         Categoria(getString(R.string.ajustes_reproducao), "Versão, próximo episódio, qualidade e atraso", ::reproducao),
         Categoria("Legendas", "Tamanho, cor, posição e fundo", ::legendas),
         Categoria("Aparência e acessibilidade", "Tamanho do texto, negrito, foco reforçado e brilho", ::aparencia),
-        Categoria("Addons e avisos", "Addons Stremio, Debrid e séries com episódio novo", ::conteudo),
+        *(if (BuildConfig.LOJA) emptyArray() else arrayOf(Categoria("Addons e avisos", "Addons Stremio, Debrid e séries com episódio novo", ::conteudo))),
         Categoria(getString(R.string.ajustes_geral), "Perfis, abrir em, timer, celular e estatísticas", ::geral),
         Categoria(getString(R.string.ajustes_sistema), "Atualização, recarregar e dados de uso", ::sistema),
         if (Kids.ativo()) null else Categoria("Controle parental", "Conteúdo adulto e senha", ::controleParental),
@@ -349,7 +350,7 @@ class AjustesActivity : TelaComMenu() {
     )
 
     private fun sistema(): List<Linha> = listOf(
-        Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { procurarVersao() },
+        if (BuildConfig.LOJA) Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { } else Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { procurarVersao() },
         Opcao(getString(R.string.ajustes_recarregar), { getString(R.string.ajustes_recarregar_dica) }) { recarregar() },
         Opcao(getString(R.string.ajustes_telemetria), { simNao(Preferencias.telemetria) }) {
             Preferencias.telemetria = !Preferencias.telemetria; redesenhar()

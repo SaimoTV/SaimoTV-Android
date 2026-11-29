@@ -39,6 +39,12 @@ object MinhasListasTela {
             Painel.Item("Adicionar por link", icone = R.drawable.ic_link) { mostrarLink(activity, escolherArquivo, aoMudar) },
             Painel.Item("Escolher arquivo", "Uma lista .m3u guardada neste aparelho", icone = R.drawable.ic_arquivo) { escolherArquivo(null) },
         )
+        // No celular, "Minhas listas" é a única porta: os endereços das listas do Saimo ficam aqui.
+        if (BuildConfig.FLAVOR == "celular" && !BuildConfig.LOJA) {
+            itens += Painel.Item("Endereços das listas do Saimo", Listas.resumo(activity), icone = R.drawable.ic_link) {
+                ListasDialogo.mostrar(activity) { reabrir(activity, escolherArquivo, aoMudar) }
+            }
+        }
         for (l in MinhasListas.todas()) {
             itens += Painel.Item(l.nome, detalheDe(l), icone = R.drawable.ic_list) { abrirLista(activity, l, escolherArquivo, aoMudar) }
         }

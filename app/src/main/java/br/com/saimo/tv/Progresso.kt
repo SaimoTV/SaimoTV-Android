@@ -274,4 +274,34 @@ object Progresso {
         val e = campos.getOrNull(7)?.toIntOrNull() ?: return null
         return t to e
     }
+
+    /**
+     * Tudo o que a pessoa já assistiu (ou começou a assistir), para o filtro
+     * "Assistidos" do On Demand: "f|título" dos filmes vistos ou quase no fim, e
+     * "s|título" das séries com qualquer episódio tocado ou visto. O título vai
+     * normalizado e sem o ano, como o acervo o escreve.
+     */
+    fun titulosAssistidos(context: Context): Set<String> {
+        val todos = prefs(context).all
+        val saida = HashSet<String>()
+        for ((k, v) in todos) {
+            val chave = k.removePrefix("v|")
+            val partes = chave.split("|")
+            if (partes.size < 2) continue
+            when (partes[0]) {
+                "f" -> {
+                    val visto = k.startsWith("v|") && v == true
+                    val fr = if (!k.startsWith("v|") && !k.contains("|d") && !k.contains("|t")) fracao(context, chave) else null
+                    if (visto || (fr != null && fr >= 0.9f)) saida += "f|" + base(partes[1])
+                }
+                "s" -> if (partes.size >= 4 && !k.endsWith("|d") && !k.endsWith("|t")) saida += "s|" + base(partes[1])
+            }
+        }
+        return saida
+    }
+
+    fun foiAssistido(assistidos: Set<String>, titulo: String, serie: Boolean) =
+        ((if (serie) "s|" else "f|") + base(titulo)) in assistidos
+
+    private fun base(titulo: String) = Vod.normalizar(titulo.replace(Regex("\\s*\\(?(19|20)\\d{2}\\)?\\s*$"), ""))
 }

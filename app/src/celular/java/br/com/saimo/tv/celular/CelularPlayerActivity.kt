@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import br.com.saimo.tv.Categorias
 import br.com.saimo.tv.Channel
 import br.com.saimo.tv.Epg
 import br.com.saimo.tv.Faixas
@@ -114,6 +115,7 @@ class CelularPlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        br.com.saimo.tv.Brilho.aplicar(this)
         if (::player.isInitialized && !player.isPlaying) player.play()
     }
 
@@ -177,6 +179,7 @@ class CelularPlayerActivity : AppCompatActivity() {
     }
 
     private val ouvinte = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { if (controles.visibility == View.VISIBLE) atualizarInfo() }
         override fun onPlaybackStateChanged(estado: Int) {
             when (estado) {
                 Player.STATE_READY -> {
@@ -207,19 +210,28 @@ class CelularPlayerActivity : AppCompatActivity() {
     private fun atualizarInfo() {
         val canal = canais.getOrNull(indice) ?: return
         nome.text = canal.name
-        val nn = Epg.nowNext(canal.name)
-        programa.text = when {
-            nn == null -> if (canal.sources.size > 1) getString(R.string.celular_fonte_de, fonte + 1, canal.sources.size) else ""
-            nn.second != null -> getString(R.string.celular_agora_depois, nn.first.title, nn.second!!.title)
-            else -> nn.first.title
-        }
+        programa.text = if (canal.sources.size > 1) getString(R.string.celular_fonte_de, fonte + 1, canal.sources.size) else ""
+        programa.visibility = if (programa.text.isEmpty()) View.GONE else View.VISIBLE
+        val tam = player.videoSize
+        osd.atualizar(canal, numeroDoCanal(canal), br.com.saimo.tv.rotuloResolucao(tam.width, tam.height).substringAfter(" · "))
         val favorito = Favorites.contains(canal.name)
         estrela.setImageResource(if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline)
         estrela.imageTintList = Ui.tingir(if (favorito) Ui.ACENTO else Ui.TEXTO)
         fontes.visibility = if (canal.sources.size > 1) View.VISIBLE else View.GONE
     }
 
+    private lateinit var osd: OsdDoCanal
+    private lateinit var lateralCanais: LinearLayout
+    private var numeros: Map<String, Int>? = null
+
+    private fun numeroDoCanal(canal: Channel): Int? {
+        val m = numeros ?: Categorias.ordenarFixo(br.com.saimo.tv.FontesDesativadas.peneirarCanais(br.com.saimo.tv.MinhasListas.canaisDaTela()))
+            .mapIndexed { i, c -> c.name to i + 1 }.toMap().also { numeros = it }
+        return m[canal.name]
+    }
+
     private fun mostrarControles(mostrar: Boolean, fixo: Boolean = false) {
+        if (mostrar) runCatching { atualizarInfo() }
         handler.removeCallbacks(esconder)
         controles.animate().alpha(if (mostrar) 1f else 0f).setDuration(180).withStartAction {
             if (mostrar) controles.visibility = View.VISIBLE
@@ -235,6 +247,21 @@ class CelularPlayerActivity : AppCompatActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    /** A programação do canal: o que está no ar e os próximos, com hora e sinopse. */
+    private fun mostrarGuiaDoCanal() {
+        val canal = canais.getOrNull(indice) ?: return
+        val agora = System.currentTimeMillis()
+        val hora = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val dia = java.text.SimpleDateFormat("EEE dd/MM", java.util.Locale.getDefault())
+        val lista = Epg.schedule(canal.name).filter { it.stop > agora }.take(40)
+        if (lista.isEmpty()) { android.widget.Toast.makeText(this, R.string.celular_sem_programacao, android.widget.Toast.LENGTH_SHORT).show(); return }
+        Painel.mostrar(this, getString(R.string.celular_programacao_de, canal.name), lista.map { p ->
+            val quando = (if (p.isOnAir(agora)) getString(R.string.celular_no_ar) + " · " else if (p.start - agora > 12 * 3_600_000L) dia.format(java.util.Date(p.start)) + " " else "") +
+                hora.format(java.util.Date(p.start)) + " – " + hora.format(java.util.Date(p.stop))
+            Painel.Item(p.title, listOfNotNull(quando, p.description?.takeIf { it.isNotBlank() }?.take(110)).joinToString("\n"), marcado = p.isOnAir(agora)) { }
+        })
     }
 
     private fun escolherFonte() {
@@ -301,9 +328,11 @@ class CelularPlayerActivity : AppCompatActivity() {
             atualizarInfo()
         }
         topo.addView(estrela)
+        topo.addView(icone(R.drawable.ic_guide, getString(R.string.guide)) { mostrarGuiaDoCanal() })
         fontes = icone(R.drawable.ic_swap, getString(R.string.opcoes_fontes)) { escolherFonte() }
         topo.addView(fontes)
         topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
+        topo.addView(icone(R.drawable.ic_brightness, getString(R.string.brilho_titulo)) { br.com.saimo.tv.Brilho.escolher(this) })
         // Com a TV conectada pelo Saimo Connect: manda este canal para ela.
         // Sem TV conectada o botão também aparece: abre a folha com as TVs da rede.
         topo.addView(icone(R.drawable.ic_live_tv, getString(R.string.celular_connect_ver_na_tv)) {
@@ -319,19 +348,17 @@ class CelularPlayerActivity : AppCompatActivity() {
         controles.addView(topo)
 
         // Meio vazio (o vídeo); embaixo, canal anterior e seguinte.
-        controles.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val baixo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, Ui.dp(context, 18f))
-        }
-        baixo.addView(icone(R.drawable.ic_arrow_up, getString(R.string.celular_canal_anterior)) { tocar(indice - 1) })
-        baixo.addView(Ui.texto(this, 13f, Ui.SECUNDARIO).apply {
-            text = getString(R.string.celular_deslize); setPadding(Ui.dp(context, 18f), 0, Ui.dp(context, 18f), 0)
-        })
-        baixo.addView(icone(R.drawable.ic_arrow_down, getString(R.string.celular_proximo_canal)) { tocar(indice + 1) })
-        controles.addView(baixo)
+        osd = OsdDoCanal(this)
+        val rodape = FrameLayout(this).apply { setPadding(Ui.dp(context, 14f), 0, Ui.dp(context, 14f), Ui.dp(context, 16f)) }
+        rodape.addView(osd.vista, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        controles.addView(rodape)
+        // Canal anterior e seguinte, nas laterais (deslizar também troca).
+        val lateral = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(0, 0, Ui.dp(context, 8f), 0) }
+        lateral.addView(icone(R.drawable.ic_arrow_up, getString(R.string.celular_canal_anterior)) { tocar(indice - 1) })
+        lateral.addView(icone(R.drawable.ic_arrow_down, getString(R.string.celular_proximo_canal)) { tocar(indice + 1) })
+        lateralCanais = lateral
         raiz.addView(controles, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        controles.addView(lateralCanais, 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         aviso = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

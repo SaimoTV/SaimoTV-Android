@@ -669,6 +669,14 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             .setHandleAudioBecomingNoisy(true)
             .build()
         novo.addListener(ouvinte)
+        // Fora da tela não toca: uma fonte que termina de abrir (ou um "play" de
+        // outro app na sessão de mídia) depois do app minimizado não pode soltar
+        // o áudio do filme por cima do outro app.
+        novo.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady && foraDaTela) novo.pause()
+            }
+        })
         Telemetria.observar(novo)
         if (Preferencias.economia || reduziu) limitarQualidade(novo)
         Upscaling.aplicar(novo)
@@ -1409,6 +1417,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             p?.pause()
         }
         botao(getString(R.string.player_qualidade), "qualidade", R.drawable.ic_hd) { painelQualidade() }
+        botao(getString(R.string.brilho_titulo), "brilho", R.drawable.ic_brightness) { Brilho.escolher(this) }
         botao(getString(R.string.player_recomecar), "inicio", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
     }
 
@@ -1734,17 +1743,26 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         return super.onKeyDown(keyCode, event)
     }
 
+    private var foraDaTela = false
+
     override fun onStart() {
         super.onStart()
+        foraDaTela = false
+        Brilho.aplicar(this)
         Connect.listener = this
         Connect.notificarMudancaDeEstado()
+        if (sessao == null) player?.let { criarSessao(it) }
     }
 
     override fun onStop() {
         super.onStop()
+        foraDaTela = true
         if (Connect.listener === this) Connect.listener = null
         guardar()
         player?.playWhenReady = false
+        // Sessão de mídia solta: com ela viva, o "play" do controle ou de outro
+        // app ainda chegava aqui e o filme voltava a tocar escondido.
+        sessao?.release(); sessao = null
         // Relógio da barra, pulos e próximo episódio: nada disso aparece fora da tela.
         handler.removeCallbacks(tique)
     }

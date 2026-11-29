@@ -108,10 +108,29 @@ internal object Baixados {
         null
     }
 
-    /** Começa a baixar. Devolve falso quando não há arquivo baixável. */
-    suspend fun baixar(c: Context, r: Titulos.Resolvido, ep: Titulos.Ep?, capa: String): Boolean {
+    /** Uma fonte que pode virar arquivo: a versão (dub/leg) e o endereço de origem. */
+    data class Opcao(val versao: String, val url: String)
+
+    /** Todas as fontes candidatas a download (sem resolver endereços dinâmicos, que só se resolvem ao baixar). */
+    fun opcoes(fontes: Map<String, List<String>>): List<Opcao> {
+        val ordem = fontes.keys.sortedBy { if (it == "dub") 0 else if (it == "leg") 1 else 2 }
+        val out = mutableListOf<Opcao>()
+        for (v in ordem) for (url in fontes[v].orEmpty().distinct()) {
+            if (!Playback.ehEnderecoDinamico(url)) {
+                val caminho = url.substringBefore('?').lowercase()
+                if (caminho.endsWith(".m3u8") || caminho.endsWith(".mpd") || caminho.endsWith(".txt")) continue
+            }
+            if (out.none { it.url == url }) out += Opcao(v, url)
+        }
+        return out
+    }
+
+    /** Começa a baixar. Devolve falso quando não há arquivo baixável. [escolhida] é a fonte que o usuário escolheu. */
+    suspend fun baixar(c: Context, r: Titulos.Resolvido, ep: Titulos.Ep?, capa: String, escolhida: Opcao? = null): Boolean {
         val fontes = ep?.fontes ?: r.filme?.fontes ?: return false
-        val url = enderecoBaixavel(fontes) ?: return false
+        val url = if (escolhida != null) withContext(Dispatchers.IO) {
+            if (Playback.ehEnderecoDinamico(escolhida.url)) Playback.resolverDinamica(escolhida.url) else escolhida.url
+        } ?: return false else enderecoBaixavel(fontes) ?: return false
         val temporada = ep?.temporada ?: 0
         val numero = ep?.numero ?: 0
         de(c, r.alvo, temporada, numero)?.let { remover(c, it) }

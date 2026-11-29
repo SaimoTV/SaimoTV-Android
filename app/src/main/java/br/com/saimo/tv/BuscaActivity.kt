@@ -463,7 +463,10 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     private fun lembrar() = Preferencias.lembrarBusca(digitado.toString())
 
     private fun mostrar(filas: List<Inicio.Fila>, termo: String) {
-        adaptador.trocar(filas)
+        // Cópia: `filas` segue crescendo na busca, e o adaptador compara a lista
+        // nova com a anterior. Com a mesma lista nas duas mãos nada era
+        // notificado e o RecyclerView caía em "Inconsistency detected".
+        adaptador.trocar(filas.toList())
         estado.visibility = if (filas.isEmpty()) View.VISIBLE else View.GONE
         val pronto = Enderecos.temAlgum || AddonsStore.temAtivo()
         estado.text = if (pronto) getString(R.string.busca_nada, termo) else getString(R.string.vazio_inicio)

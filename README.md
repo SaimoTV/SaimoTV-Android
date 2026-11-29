@@ -93,15 +93,24 @@ largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
   fica desligado some de tudo: categorias, fileiras, grades, "continuar", a busca, a prateleira de
   jogos, o Mais e o Android Auto. Também vale na TV Box (a aba Eventos some do menu).
 - **Minhas listas** à vista na primeira tela dos Ajustes (cada lista com o que trouxe; tocar
-  atualiza, desativa ou remove), "Adicionar lista" e os endereços das listas do Saimo.
+  atualiza, desativa ou remove), "Adicionar por link/arquivo" e os endereços das listas do Saimo
+  (Mais > Minhas listas é a única porta: o Ajustes do celular não tem "Adicionar lista").
 - **Transmitir para a TV** (`TransmitirParaTv`): canais ao vivo (aba TV, player), filmes, séries
   (ficha e cada episódio) e jogos têm o botão; conectado, vai direto; senão, uma folha lista as TVs
   da rede (TV Box, app na TV, Mac, Windows) e envia assim que parear. O botão flutuante do
   controle fica à vista com a última TV lembrada (apagado até conectar; tocar reconecta) e o
   controle abre como **gaveta** sobre o app (`Theme.Saimo.Celular.Gaveta`).
 - **Achar a TV sozinho**: o app procura TVs na rede ao abrir (e a cada 30 s enquanto não há nenhuma);
-  assim que acha, aparece o aviso "TV encontrada: … · Conectar" e o botão do controle (apagado até
+  assim que acha, só o botão flutuante do controle aparece (sem aviso em texto; apagado até
   conectar). Tocar no botão abre a gaveta com a lista de TVs para conectar.
+- **Engrenagem do On Demand** (`FiltroDoOnDemand`): ao lado esquerdo da busca; "O que mostrar"
+  (categorias e Eventos) e "Filtrar" com os filtros da grade do TV Box (gênero, ano, idade, país,
+  nota), aplicados nas fileiras; acende enquanto há filtro. Não está mais no Ajustes do celular.
+- **Baixar pergunta a fonte**: com mais de uma fonte baixável (versão e servidor), uma folha pergunta qual.
+- **Favoritos**: logos de canal inteiros (sem cortar) e títulos casados com o acervo (tipo, letra e ano),
+  então filme não aparece em série, e a ficha mostra os episódios.
+- **Player de canal** (`OsdDoCanal`): cartão como no app antigo (logo, número, nome, categoria,
+  resolução, programa com hora, sinopse, barra, quanto falta e o próximo) e o guia do canal.
 - **Aba TV**: prateleira "Jogos ao vivo agora" (escudos, placar, canal) no topo.
 - **Downloads agrupados**: filmes soltos; séries num cartão com a capa, "N episódios baixados" e
   "N baixando"; tocar abre os episódios por temporada com o andamento e a % assistida.
@@ -557,3 +566,28 @@ Filmes e séries só têm as fontes que vêm das listas colocadas pela pessoa (c
 ## Licença
 
 Código aberto sob a licença MIT (arquivo `LICENSE`). Bibliotecas de terceiros seguem as licenças delas.
+
+
+## Build da loja (Google Play) — celular
+
+`./gradlew bundleCelularLoja` gera o AAB da Play (tipo de build `loja`, `BuildConfig.LOJA = true`).
+Diferenças do APK direto:
+
+- sem a permissão `REQUEST_INSTALL_PACKAGES` e sem oferta de atualização por APK (a Play atualiza);
+- sem **Apoie** (Pix), **Addons** (Stremio), **Debrid** e sem os **endereços prontos das listas do Saimo**:
+  o app só toca o que a pessoa colocar (link M3U, Xtream ou arquivo), como os outros players de IPTV.
+
+Ainda manual antes de enviar: assinar com a chave de upload (`chaves/saimo-cell-play.p12`), política de
+privacidade (URL), formulário de Segurança dos dados (a conta Saimo guarda e-mail e progresso cifrados),
+classificação de conteúdo, e a descrição da loja sem prometer canais, filmes ou séries prontos.
+
+## 3.5.0 (em preparo, sem release)
+
+- **Brilho** nas opções do canal ao vivo (segurar o OK), no player de filmes e séries e no player do
+  celular (`Brilho.kt`: camada escura sobre a janela; vale também na TV, que não deixa mexer na luz).
+- **Assistidos**: filtro no On Demand (TV Box: botão ao lado dos filtros; celular: engrenagem > Filtrar).
+- Segurar o OK no canal abre as opções mesmo em controles que só repetem a tecla.
+- Busca: a lista de resultados não é mais compartilhada com o adaptador (travava e voltava à tela inicial).
+- Fora da tela o filme/canal não toca mais (sessão de mídia solta no `onStop`).
+- Sincronia de conta: addons que chegam sem manifesto (ou que o aparelho não entende) são instalados
+  pelo endereço, em vez de ficarem de fora.
