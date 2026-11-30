@@ -592,6 +592,17 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
 - Sincronia de conta: addons que chegam sem manifesto (ou que o aparelho não entende) são instalados
   pelo endereço, em vez de ficarem de fora.
 
+## 3.5.3 (em preparo)
+
+- Add-on removido não volta mais pela Conta Saimo: o servidor guarda `addonsRemovidos`
+  (`[{url, em}]`) e o add-on só reaparece se foi adicionado depois da remoção.
+  `AddonsStore` anota a remoção e manda no pacote da sincronia.
+- Celular: botão **x** (e toque longo) nos cartões de Continuar assistindo; capas dos
+  favoritos não se fundem mais quando duas séries têm o mesmo nome; o Continuar mostra
+  até 40 títulos e não descarta mais título com `|d` no nome.
+- Celular: sem a logo grande no topo do player (fica só o nome).
+- Capas: `fichas.txt` sem a linha `capa:` usa a base do TMDB.
+
 ## 3.5.2
 
 - Celular: segurar um canal abre as opções — **Trancar canal** (só abre com a senha

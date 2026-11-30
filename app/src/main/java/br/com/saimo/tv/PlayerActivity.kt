@@ -352,6 +352,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
                     .target { alvoLogo.definir(it.asDrawable(resources)) }.build()
             )
             if (isFinishing || isDestroyed) return@launch
+            // No celular a logo no topo comia metade da tela: fica só o nome.
+            if (BuildConfig.FLAVOR == "celular") return@launch
             val logo = findViewById<ImageView>(R.id.playerLogo)
             logo.load(url) {
                 listener(onSuccess = { _, _ -> logo.visibility = View.VISIBLE })

@@ -368,7 +368,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     private fun continuar(): Inicio.Fila? {
-        val itens = Progresso.emAndamento(this).take(20)
+        val itens = Progresso.emAndamento(this).take(40)
         if (itens.isEmpty()) return null
         return Inicio.Fila(getString(R.string.vod_continuar), itens.map { a ->
             val alvo = a.endereco?.alvo

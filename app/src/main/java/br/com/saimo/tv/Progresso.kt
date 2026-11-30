@@ -212,7 +212,7 @@ object Progresso {
         }
 
         for ((chave, valor) in tudo) {
-            if (chave.contains("|d") || chave.endsWith("|t") || chave.startsWith("m|") ||
+            if (chave.endsWith("|d") || chave.endsWith("|t") || chave.startsWith("m|") ||
                 chave.startsWith("v|") || chave.startsWith("u|")) continue
             val posicao = valor as? Long ?: continue
             val duracao = tudo["$chave|d"] as? Long ?: continue

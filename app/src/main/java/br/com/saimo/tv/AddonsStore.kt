@@ -19,6 +19,8 @@ object AddonsStore {
 
     private const val PREF_NOME = "saimo_addons_v1"
     private const val CHAVE_ADDONS = "addons"
+    private const val CHAVE_REMOVIDOS = "removidos"
+    private const val VIDA_REMOCAO = 180L * 24 * 3600_000
 
     data class AddonInstalado(
         val id: String,
@@ -143,13 +145,72 @@ object AddonsStore {
 
     fun remover(chave: String): Boolean {
         var removeu = false
+        val fora = mutableListOf<String>()
         atualizarLista { atual ->
-            val filtrada = atual.filterNot { item ->
-                bateChave(item, chave).also { if (it) removeu = true }
+            atual.filterNot { item ->
+                bateChave(item, chave).also { if (it) { removeu = true; fora += item.transportUrl } }
             }
-            filtrada
         }
+        anotarRemovidos(fora)
         return removeu
+    }
+
+    // MARK: - Remoções (a sincronia da conta não pode trazer de volta o que se tirou)
+
+    /** Endereço removido -> quando. Um add-on só volta se foi adicionado depois disso. */
+    private fun removidos(): MutableMap<String, Long> = synchronized(lock) {
+        val out = mutableMapOf<String, Long>()
+        val bruto = prefs?.getString(CHAVE_REMOVIDOS, null) ?: return@synchronized out
+        val limite = System.currentTimeMillis() - VIDA_REMOCAO
+        runCatching {
+            val a = JSONArray(bruto)
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val k = chaveNormalizada(o.optString("url"))
+                val em = o.optLong("em")
+                if (k.isNotEmpty() && em > limite && em > (out[k] ?: 0L)) out[k] = em
+            }
+        }
+        out
+    }
+
+    private fun gravarRemovidos(m: Map<String, Long>) {
+        synchronized(lock) {
+            val a = JSONArray()
+            for ((k, em) in m) a.put(JSONObject().put("url", k).put("em", em))
+            prefs?.edit()?.putString(CHAVE_REMOVIDOS, a.toString())?.apply()
+        }
+    }
+
+    private fun anotarRemovidos(urls: List<String>) {
+        if (urls.isEmpty()) return
+        val m = removidos()
+        val agora = System.currentTimeMillis()
+        for (u in urls) m[chaveNormalizada(u)] = agora
+        gravarRemovidos(m)
+    }
+
+    /** Para o pacote da sincronia: `[{url, em}]`. */
+    fun removidosJsonArray(): JSONArray = JSONArray().apply {
+        for ((k, em) in removidos()) put(JSONObject().put("url", k).put("em", em))
+    }
+
+    /** Junta as remoções que chegaram e tira daqui o que foi removido depois de entrar. */
+    private fun juntarRemovidos(recebidos: JSONArray?): Map<String, Long> {
+        val m = removidos()
+        if (recebidos != null) {
+            for (i in 0 until recebidos.length()) {
+                val o = recebidos.optJSONObject(i) ?: continue
+                val k = chaveNormalizada(o.optString("url"))
+                val em = o.optLong("em")
+                if (k.isNotEmpty() && em > (m[k] ?: 0L)) m[k] = em
+            }
+            gravarRemovidos(m)
+        }
+        if (m.isNotEmpty()) {
+            atualizarLista { atual -> atual.filterNot { (m[chaveNormalizada(it.transportUrl)] ?: 0L) >= it.adicionadoEm } }
+        }
+        return m
     }
 
     fun mover(chave: String, delta: Int): Boolean {
@@ -170,6 +231,7 @@ object AddonsStore {
     }
 
     fun limpar() {
+        anotarRemovidos(listar().map { it.transportUrl })
         atualizarLista { emptyList() }
     }
 
@@ -180,8 +242,10 @@ object AddonsStore {
      * Mescla addons vindos do Saimo Connect sem perder dados quando o campo estiver ausente.
      * Usado apenas quando `dados.has("addons") && dados.optJSONArray("addons") != null`.
      */
-    fun mesclarDoSync(recebidos: JSONArray) {
-        val remotos = deJsonArray(recebidos)
+    fun mesclarDoSync(recebidos: JSONArray, removidosRecebidos: JSONArray? = null) {
+        val fora = juntarRemovidos(removidosRecebidos)
+        fun removido(url: String, em: Long) = (fora[chaveNormalizada(url)] ?: 0L) >= em
+        val remotos = deJsonArray(recebidos).filterNot { removido(it.transportUrl, it.adicionadoEm) }
         atualizarLista { locais -> mesclarListas(locais, remotos) }
         // Os que chegaram sem manifesto (ou com um que este aparelho não entende) não
         // podem ficar de fora: pega-se o manifesto do endereço, aqui mesmo, e instala.
@@ -190,7 +254,8 @@ object AddonsStore {
         for (i in 0 until recebidos.length()) {
             val o = recebidos.optJSONObject(i) ?: continue
             val url = enderecoDoSync(o)
-            if (url.isNotEmpty() && chaveNormalizada(url) !in ja) faltam += url to ligadoNoSync(o)
+            val quando = maxOf(o.optLong("adicionadoEm"), o.optLong("addedAt"))
+            if (url.isNotEmpty() && chaveNormalizada(url) !in ja && !removido(url, quando)) faltam += url to ligadoNoSync(o)
         }
         if (faltam.isEmpty()) return
         sincronizando.launch {

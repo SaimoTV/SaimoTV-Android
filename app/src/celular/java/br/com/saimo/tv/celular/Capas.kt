@@ -27,6 +27,8 @@ internal data class Poster(
     val detalhe: String? = null,
     val progresso: Float? = null,
     val aoTocar: (() -> Unit)? = null,
+    /** Mostra o "x" no canto e vale também no toque longo: tira o título da fileira (Continuar assistindo). */
+    val aoRemover: (() -> Unit)? = null,
     /** Logo de canal: cartão largo com a imagem inteira (sem cortar), em vez de capa 2:3. */
     val logo: Boolean = false,
 )
@@ -63,6 +65,7 @@ internal class CapasAdapter(
         val titulo: TextView = raiz.findViewWithTag("tit")
         val detalhe: TextView = raiz.findViewWithTag("det")
         val barra: ProgressBar = raiz.findViewWithTag("bar")
+        val remover: ImageView = raiz.findViewWithTag("rem")
         var pedido: String? = null
     }
 
@@ -95,6 +98,16 @@ internal class CapasAdapter(
             progressTintList = Ui.tingir(Ui.ACENTO)
             progressBackgroundTintList = Ui.tingir(0x66000000)
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 4f), Gravity.BOTTOM))
+        quadro.addView(ImageView(c).apply {
+            tag = "rem"; visibility = View.GONE
+            setImageResource(br.com.saimo.tv.R.drawable.ic_close)
+            setBackgroundResource(br.com.saimo.tv.R.drawable.bg_remover_continuar)
+            imageTintList = Ui.tingir(Ui.TEXTO)
+            val m = Ui.dp(c, 6f)
+            setPadding(Ui.dp(c, 5f), Ui.dp(c, 5f), Ui.dp(c, 5f), Ui.dp(c, 5f))
+            contentDescription = c.getString(br.com.saimo.tv.R.string.inicio_remover_continuar)
+            layoutParams = FrameLayout.LayoutParams(Ui.dp(c, 28f), Ui.dp(c, 28f), Gravity.TOP or Gravity.END).apply { setMargins(0, m, m, 0) }
+        })
         coluna.addView(quadro, LinearLayout.LayoutParams(largura, (largura * (if (logo) 0.66f else 1.5f)).toInt()))
         coluna.addView(Ui.texto(c, 13f).apply {
             tag = "tit"; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -121,6 +134,9 @@ internal class CapasAdapter(
             if (achada != null && holder.pedido == p.alvo.titulo) carregar(holder, achada)
         }
         holder.itemView.setOnClickListener { p.aoTocar?.invoke() ?: aoTocar(p) }
+        holder.remover.visibility = if (p.aoRemover != null) View.VISIBLE else View.GONE
+        holder.remover.setOnClickListener { p.aoRemover?.invoke() }
+        holder.itemView.setOnLongClickListener { p.aoRemover?.let { it(); true } ?: false }
     }
 
     private fun carregar(holder: Holder, url: String) {

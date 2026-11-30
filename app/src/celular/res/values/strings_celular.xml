@@ -455,4 +455,5 @@ Canal: %2$s</string>
     <string name="celular_canais_ocultos">Canais ocultos</string>
     <string name="celular_canais_ocultos_dica">%d canal(is): toque para mostrar de novo</string>
     <string name="celular_canais_ocultos_reexibir">Toque para mostrar de novo na lista</string>
+    <string name="celular_continuar_tirado">Tirado do Continue assistindo</string>
 </resources>

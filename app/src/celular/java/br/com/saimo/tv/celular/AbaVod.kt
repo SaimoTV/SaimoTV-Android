@@ -162,7 +162,7 @@ internal class AbaVod(private val tela: AppCompatActivity) {
 
     /** O mesmo "Continuar" do TV Box: as mesmas regras, a mesma ordem, e tocar retoma (série terminada vai ao próximo episódio). */
     private fun continuar(): Fileira? {
-        val itens = Progresso.emAndamento(tela).take(20).map { a ->
+        val itens = Progresso.emAndamento(tela).take(40).map { a ->
             val e = a.endereco
             // A capa vem do catálogo (por título e tipo), como na TV Box. Procurar no TMDB pelo
             // nome trazia capa de outro título (e até de filme no lugar de série).
@@ -170,6 +170,11 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             Poster(e?.alvo ?: Alvo(a.nome, a.serie, ""), capa, titulo = Generos.semAno(a.nome),
                 detalhe = if (a.serie) a.rotulo.substringAfter(" · ", "").ifBlank { null } else null,
                 progresso = a.fracao.takeIf { it > 0f },
+                aoRemover = {
+                    Progresso.esquecer(tela, a)
+                    android.widget.Toast.makeText(tela, R.string.celular_continuar_tirado, android.widget.Toast.LENGTH_SHORT).show()
+                    carregar(rapido = true)
+                },
                 aoTocar = {
                     if (e != null) {
                         val ep = if (a.terminado) a.episodio + 1 else a.episodio

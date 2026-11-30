@@ -149,6 +149,7 @@ object SincroniaConnect {
         debridJson: JSONObject? = null,
     ): JSONObject {
         pacote.put("addons", addons)
+        pacote.put("addonsRemovidos", AddonsStore.removidosJsonArray())
         if (incluirDebrid && debridJson != null) {
             pacote.put("debrid", debridJson)
         }
@@ -161,8 +162,11 @@ object SincroniaConnect {
      */
     fun aplicarAddonsEDebrid(json: JSONObject) {
         val addonsRemotos = if (json.has("addons")) json.optJSONArray("addons") else null
+        val removidos = json.optJSONArray("addonsRemovidos")
         if (addonsRemotos != null) {
-            AddonsStore.mesclarDoSync(addonsRemotos)
+            AddonsStore.mesclarDoSync(addonsRemotos, removidos)
+        } else if (removidos != null) {
+            AddonsStore.mesclarDoSync(JSONArray(), removidos)
         }
         val debridObj = if (json.has("debrid")) json.optJSONObject("debrid") else null
         if (debridObj != null) {
