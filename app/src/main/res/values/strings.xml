@@ -509,4 +509,8 @@
     <string name="player_trancar">Trancar a tela</string>
     <string name="player_destrancar">Toque para destrancar</string>
     <string name="player_trancada">Tela trancada</string>
+    <string name="eventos_filtro_esporte">Filtrar por esporte</string>
+    <string name="eventos_filtro_campeonato">Filtrar por campeonato</string>
+    <string name="eventos_todos">Todos</string>
+    <string name="eventos_nada_no_filtro">Nenhum jogo neste filtro</string>
 </resources>

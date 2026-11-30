@@ -51,6 +51,7 @@ class EventosActivity : TelaComMenu() {
     private val adaptador by lazy { Inicio.Adapter(escopo = lifecycleScope, aoFocar = { destaque.mostrar(it) }) }
     private var montou = false
     private var atualizando: Job? = null
+    private var ultimos: List<Jogo> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,9 +106,11 @@ class EventosActivity : TelaComMenu() {
 
     private fun mostrar(jogos: List<Jogo>) {
         if (isFinishing || isDestroyed) return
+        ultimos = jogos
         val agora = System.currentTimeMillis()
         val hoje = AgendaDeJogos.diaDe(agora)
-        val vivos = jogos.filter { !it.acabou(agora) }.sortedBy { it.inicio }
+        val todosVivos = jogos.filter { !it.acabou(agora) }
+        val vivos = FiltroEventos.aplicar(todosVivos).sortedBy { it.inicio }
         val grupos = linkedMapOf<Int, MutableList<Jogo>>()
         for (j in vivos) {
             val grupo = when {
@@ -121,10 +124,11 @@ class EventosActivity : TelaComMenu() {
         }
         val ordem = listOf(R.string.eventos_ao_vivo, R.string.eventos_em_breve, R.string.eventos_hoje,
             R.string.eventos_amanha, R.string.eventos_proximos)
-        val lista = ordem.mapNotNull { g ->
+        val jogosDaLista = ordem.mapNotNull { g ->
             grupos[g]?.let { Inicio.Fila(getString(g), it.map { j -> cartao(j, agora) }, Inicio.Tipo.EVENTO) }
         }
-        if (lista.isEmpty()) {
+        val lista = jogosDaLista + filtros(todosVivos)
+        if (todosVivos.isEmpty()) {
             destaque.padrao(getString(R.string.menu_eventos), getString(R.string.eventos_nenhum))
             adaptador.trocar(emptyList())
             return
@@ -142,6 +146,32 @@ class EventosActivity : TelaComMenu() {
                     ?.findViewById<RecyclerView>(R.id.filaCapas)?.getChildAt(0)
             }
         }
+    }
+
+    /** As fileiras de filtro (esporte e campeonato), embaixo dos jogos. */
+    private fun filtros(jogos: List<Jogo>): List<Inicio.Fila> {
+        if (jogos.isEmpty()) return emptyList()
+        fun chip(nome: String, qtd: Int?, marcado: Boolean, acao: () -> Unit) = Inicio.Cartao(
+            titulo = if (qtd == null) nome else "$nome ($qtd)", capa = "", inicial = nome.take(1),
+            icone = if (marcado) R.drawable.ic_check else R.drawable.ic_football,
+            cor = if (marcado) 0xFF00E3FF.toInt() else 0xFF334155.toInt(),
+        ) { acao(); mostrar(ultimos) }
+        val esportes = FiltroEventos.esportes(jogos)
+        val campeonatos = FiltroEventos.campeonatos(jogos)
+        val filas = mutableListOf<Inicio.Fila>()
+        if (esportes.size > 1 || FiltroEventos.esporte != null) {
+            filas += Inicio.Fila(getString(R.string.eventos_filtro_esporte),
+                listOf(chip(getString(R.string.eventos_todos), null, FiltroEventos.esporte == null) { FiltroEventos.escolherEsporte(null) }) +
+                    esportes.map { (e, n) -> chip(e, n, FiltroEventos.esporte == e) { FiltroEventos.escolherEsporte(e) } },
+                Inicio.Tipo.SECAO)
+        }
+        if (campeonatos.size > 1 || FiltroEventos.campeonato != null) {
+            filas += Inicio.Fila(getString(R.string.eventos_filtro_campeonato),
+                listOf(chip(getString(R.string.eventos_todos), null, FiltroEventos.campeonato == null) { FiltroEventos.campeonato = null }) +
+                    campeonatos.map { (c, n) -> chip(c, n, FiltroEventos.campeonato == c) { FiltroEventos.campeonato = c } },
+                Inicio.Tipo.SECAO)
+        }
+        return filas
     }
 
     private fun cartao(j: Jogo, agora: Long): Inicio.Cartao {

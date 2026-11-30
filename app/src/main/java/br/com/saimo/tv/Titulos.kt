@@ -108,6 +108,13 @@ object Titulos {
         val achado = Vod.Achado(alvo.titulo, alvo.serie, alvo.letra, alvo.ano)
         var tmdb = alvo.tmdbId.takeIf { it > 0 } ?: Generos.id(alvo.nomeCompleto, alvo.serie)
             ?: Generos.id(alvo.titulo, alvo.serie) ?: 0
+        // Reaberto pelo "continuar": o id do add-on (kitsu:…, tt…) não vem no endereço guardado.
+        @Suppress("NAME_SHADOWING")
+        val alvo = if (alvo.imdbId.isBlank()) {
+            LembrancaDoTitulo.idDoAddon(context, alvo.titulo, alvo.serie)?.let { alvo.copy(imdbId = it) } ?: alvo
+        } else {
+            LembrancaDoTitulo.guardarIdDoAddon(context, alvo.titulo, alvo.serie, alvo.imdbId); alvo
+        }
         if (tmdb <= 0 && alvo.imdbId.isNotBlank()) {
             tmdb = IdResolver.referenciaPorImdb(alvo.imdbId, alvo.serie)?.tmdbId ?: 0
         }

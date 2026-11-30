@@ -374,7 +374,16 @@ class FichaActivity : TelaComMenu() {
             text = ficha.generos.joinToString("  ·  ")
             visibility = if (ficha.generos.isEmpty()) View.GONE else View.VISIBLE
         }
-        findViewById<TextView>(R.id.fichaSinopse).text = ficha.sinopse
+        findViewById<TextView>(R.id.fichaSinopse).apply {
+            text = ficha.sinopse
+            // Sinopse longa fica cortada em 4 linhas: com o foco nela, OK abre o texto inteiro.
+            isFocusable = ficha.sinopse.isNotBlank()
+            isClickable = isFocusable
+            setBackgroundResource(R.drawable.row_focus)
+            val p = (8 * resources.displayMetrics.density).toInt()
+            setPadding(p, p, p, p)
+            setOnClickListener { sinopseInteira(ficha.titulo, ficha.sinopse) }
+        }
 
         val creditos = listOfNotNull(
             ficha.assinatura.takeIf { it.isNotBlank() }?.let {
@@ -581,4 +590,29 @@ private class EpisodiosAdapter(
     }
 
     override fun getItemCount() = itens.size
+
+}
+
+/** A sinopse inteira, com rolagem (setas para cima e para baixo), qualquer que seja o tamanho. */
+internal fun android.app.Activity.sinopseInteira(titulo: String, texto: String) {
+    if (texto.isBlank() || isFinishing) return
+    val d = resources.displayMetrics.density
+    val corpo = TextView(this).apply {
+        text = texto
+        textSize = 20f
+        setTextColor(0xF2FFFFFF.toInt())
+        setLineSpacing(0f, 1.25f)
+        val p = (24 * d).toInt(); setPadding(p, p / 2, p, p)
+    }
+    val rolagem = android.widget.ScrollView(this).apply {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        addView(corpo)
+    }
+    androidx.appcompat.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        .setTitle(titulo)
+        .setView(rolagem)
+        .setPositiveButton(android.R.string.ok, null)
+        .show()
+    rolagem.requestFocus()
 }

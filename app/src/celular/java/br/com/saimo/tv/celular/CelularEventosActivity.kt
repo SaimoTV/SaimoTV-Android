@@ -119,7 +119,9 @@ class CelularEventosActivity : AppCompatActivity() {
         }
         val agora = System.currentTimeMillis()
         val hoje = AgendaDeJogos.diaDe(agora)
-        val restantes = lista.filter { !it.acabou(agora) }.sortedBy { it.inicio }
+        val todos = lista.filter { !it.acabou(agora) }
+        val restantes = br.com.saimo.tv.FiltroEventos.aplicar(todos).sortedBy { it.inicio }
+        filtros(todos)
         val grupos = linkedMapOf<Int, MutableList<Jogo>>()
         for (j in restantes) {
             val g = when {
@@ -133,7 +135,9 @@ class CelularEventosActivity : AppCompatActivity() {
         }
         val vivos = restantes.count { it.aoVivo(agora) }
         resumo.text = resources.getQuantityString(R.plurals.eventos_resumo, restantes.size, restantes.size, vivos)
-        if (restantes.isEmpty()) { vazio(R.drawable.ic_football, getString(R.string.eventos_nenhum)); return }
+        if (restantes.isEmpty()) {
+            vazio(R.drawable.ic_football, getString(if (todos.isEmpty()) R.string.eventos_nenhum else R.string.eventos_nada_no_filtro)); return
+        }
         listOf(R.string.eventos_ao_vivo, R.string.eventos_em_breve, R.string.eventos_hoje, R.string.eventos_amanha, R.string.eventos_proximos).forEach { g ->
             val doGrupo = grupos[g] ?: return@forEach
             corpo.addView(LinearLayout(this).apply {
@@ -145,6 +149,41 @@ class CelularEventosActivity : AppCompatActivity() {
                 addView(Ui.texto(context, 18f, negrito = true).apply { text = getString(g) })
             })
             doGrupo.forEach { corpo.addView(cartao(it, agora)) }
+        }
+    }
+
+    /** Duas faixas de pílulas: esporte e campeonato. Tocar filtra; "Todos" limpa. */
+    private fun filtros(jogos: List<Jogo>) {
+        val f = br.com.saimo.tv.FiltroEventos
+        if (jogos.isEmpty()) return
+        fun faixa(titulo: String, todosMarcado: Boolean, itens: List<Pair<String, Int>>, marcado: (String) -> Boolean,
+                  aoTodos: () -> Unit, aoEscolher: (String) -> Unit) {
+            corpo.addView(Ui.texto(this, 13f, Ui.SECUNDARIO).apply { text = titulo; setPadding(dp(2), dp(14), 0, dp(6)) })
+            val linha = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun pilula(nome: String, ligado: Boolean, acao: () -> Unit) {
+                linha.addView(Ui.texto(this, 14f, if (ligado) 0xFF0B0E14.toInt() else Ui.TEXTO, negrito = ligado).apply {
+                    text = nome
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    background = Ui.fundo(if (ligado) Ui.ACENTO else Ui.CARTAO_FORTE, 18f, context)
+                    Ui.tocavel(this)
+                    setOnClickListener { acao(); montar() }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            pilula(getString(R.string.eventos_todos), todosMarcado, aoTodos)
+            itens.forEach { (nome, n) -> pilula("$nome ($n)", marcado(nome)) { aoEscolher(nome) } }
+            corpo.addView(android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false; addView(linha)
+            })
+        }
+        val esportes = f.esportes(jogos)
+        if (esportes.size > 1 || f.esporte != null) {
+            faixa(getString(R.string.eventos_filtro_esporte), f.esporte == null, esportes, { it == f.esporte },
+                { f.escolherEsporte(null) }, { f.escolherEsporte(it) })
+        }
+        val campeonatos = f.campeonatos(jogos)
+        if (campeonatos.size > 1 || f.campeonato != null) {
+            faixa(getString(R.string.eventos_filtro_campeonato), f.campeonato == null, campeonatos, { it == f.campeonato },
+                { f.campeonato = null }, { f.campeonato = it })
         }
     }
 

@@ -505,6 +505,10 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         startTime: Long = 0L,
     ) {
         val todasVersoes = (fontes.keys + extrasAddon.map { it.versao }).toSet()
+        // A versão e a fonte que a pessoa escolheu neste título voltam ao reabrir
+        // (antes o anime visto legendado por add-on voltava dublado).
+        val lembrada = if (intent.hasExtra(VERSAO)) null else LembrancaDoTitulo.versao(this, r.alvo.titulo, r.serie)
+        if (lembrada != null && lembrada in todasVersoes && !herdarFonte) versao = lembrada
         if (versao !in todasVersoes) versao = if (Preferencias.versao in todasVersoes) Preferencias.versao
                                             else todasVersoes.firstOrNull() ?: "dub"
         opcoes = Titulos.mesclarOpcoes(fontes, extrasAddon, versao)
@@ -513,8 +517,10 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             return
         }
         tentadas.clear(); semVideo = false
+        val origemLembrada = LembrancaDoTitulo.origem(this, r.alvo.titulo, r.serie)?.takeIf { it.isNotBlank() }
         fonte = if (herdarFonte && r.serie && (preferidaPosicao >= 0 || !preferidoBingeGroup.isNullOrBlank()))
-            Titulos.preferida(opcoes, preferidaServidor, preferidaPosicao, preferidoBingeGroup) else 0
+            Titulos.preferida(opcoes, preferidaServidor, preferidaPosicao, preferidoBingeGroup)
+        else opcoes.indexOfFirst { it.ehAddon && it.origem == origemLembrada }.takeIf { origemLembrada != null && it >= 0 } ?: 0
         marcas = null
         legendasExt = emptyList()
         legendaExt = null
@@ -1597,6 +1603,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
                 if (v == versao) return@Item
                 versao = v
                 Preferencias.versao = v
+                resolvido?.let { LembrancaDoTitulo.guardarEscolha(this, it.alvo.titulo, it.serie, v, "") }
                 val ponto = player?.currentPosition ?: 0L
                 opcoes = Titulos.mesclarOpcoes(fontes, extrasAddon, versao)
                 fonte = 0
@@ -1646,6 +1653,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
             versao = opcao.versao
             atualizarTitulos()
         }
+        resolvido?.let { LembrancaDoTitulo.guardarEscolha(this, it.alvo.titulo, it.serie, opcao.versao, if (opcao.ehAddon) opcao.origem else "") }
         montarBotoes()
         carregarLegendas(opcao)
         tocarFonte(ponto, manual = true)
