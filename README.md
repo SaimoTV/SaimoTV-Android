@@ -602,6 +602,11 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
   até 40 títulos e não descarta mais título com `|d` no nome.
 - Celular: sem a logo grande no topo do player (fica só o nome).
 - Capas: `fichas.txt` sem a linha `capa:` usa a base do TMDB.
+- Eventos: filtro por esporte e por campeonato (`FiltroEventos`; o esporte sai do nome do
+  campeonato e dos times, o resto é futebol). TV Box: fileiras embaixo dos jogos; celular: pílulas no topo.
+- TV Box: sinopse cortada em 4 linhas ganha foco; OK abre o texto inteiro com rolagem.
+- `LembrancaDoTitulo`: versão (dub/leg), fonte do add-on e id do add-on (kitsu:…) por título;
+  o Continuar volta legendado e com a fonte do add-on.
 
 ## 3.5.2
 
