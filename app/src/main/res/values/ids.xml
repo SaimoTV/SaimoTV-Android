@@ -3,4 +3,5 @@
     <item name="menuGlobalAbas" type="id" />
     <!-- Só o layout do celular tem este botão; a TV Box só precisa do id existir. -->
     <item name="paginaFiltrar" type="id" />
+    <item name="tamanhoOriginal" type="id" />
 </resources>

@@ -41,7 +41,7 @@ object BoasVindas {
         }
         fun lado(): LinearLayout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(36), dp(32), dp(36), dp(32))
+            setPadding(dp(36), dp(22), dp(36), dp(22))
             background = GradientDrawable().apply { setColor(0x14FFFFFF); cornerRadius = dp(20).toFloat() }
         }
 
@@ -49,17 +49,17 @@ object BoasVindas {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundColor(0xFF0B0E14.toInt())
-            setPadding(dp(48), dp(36), dp(48), dp(36))
+            setPadding(dp(48), dp(20), dp(48), dp(20))
         }
 
         val esquerda = lado().apply {
             addView(texto("Entrar ou criar conta", 30f, negrito = true))
-            addView(texto("Por que criar uma conta?", 18f, negrito = true).apply { setPadding(0, dp(18), 0, dp(6)) })
+            addView(texto("Por que criar uma conta?", 18f, negrito = true).apply { setPadding(0, dp(10), 0, dp(4)) })
             for (t in listOf(
                 "• Perfis, favoritos, listas e addons guardados e em qualquer aparelho.",
                 "• Continue de onde parou no celular, na TV e no computador.",
                 "• Trocou de aparelho ou reinstalou? Nada se perde.",
-            )) addView(texto(t, 16f, 0xFFA8B4C0.toInt()).apply { setPadding(0, dp(3), 0, dp(3)) })
+            )) addView(texto(t, 15f, 0xFFA8B4C0.toInt()).apply { setPadding(0, dp(1), 0, dp(1)) })
         }
         // O QR já aparece aqui; "Entrar com e-mail e senha" esconde o QR e abre o formulário.
         val qr = android.widget.ImageView(activity).apply {
@@ -74,7 +74,7 @@ object BoasVindas {
         val blocoQr = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(qr, LinearLayout.LayoutParams(dp(190), dp(190)))
+            addView(qr, LinearLayout.LayoutParams(dp(150), dp(150)))
             addView(LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), 0, 0, 0)
@@ -84,7 +84,7 @@ object BoasVindas {
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         esquerda.addView(blocoQr, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(16) })
+            .apply { topMargin = dp(10) })
         val comEmail = botao("Entrar com e-mail e senha") {
             blocoQr.visibility = android.view.View.GONE
             ContaTela.mostrarSenha(activity, aoMudar = { entrou() }, aoFechar = {
@@ -93,7 +93,7 @@ object BoasVindas {
         }
         esquerda.addView(comEmail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(12) })
-        val vigia = ContaTela.vigiarQr(activity, qr, codigo, situacao, 180) { entrou() }
+        val vigia = ContaTela.vigiarQr(activity, qr, codigo, situacao, 150) { entrou() }
         dialogo.setOnDismissListener { vigia?.cancel() }
 
         val direita = lado().apply {

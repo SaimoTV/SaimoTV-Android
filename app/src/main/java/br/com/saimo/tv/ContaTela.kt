@@ -70,6 +70,27 @@ object ContaTela {
      * Pede o código da TV, desenha o QR e espera o celular aprovar. Vencido o
      * código (10 min), pede outro sozinho. Devolve o trabalho para cancelar.
      */
+    /**
+     * O código numa linha só e inteiro: encolhe a letra até caber na coluna ao
+     * lado do QR (no TV Box o "ABCD-EFGH" quebrava e aparecia cortado).
+     */
+    fun encaixar(tv: TextView) {
+        tv.isSingleLine = true
+        tv.ellipsize = null
+        val original = (tv.getTag(R.id.tamanhoOriginal) as? Float) ?: tv.textSize.also { tv.setTag(R.id.tamanhoOriginal, it) }
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, original)
+        tv.post {
+            val largura = tv.width - tv.paddingLeft - tv.paddingRight
+            if (largura <= 0) return@post
+            var tamanho = original
+            val minimo = 14 * tv.resources.displayMetrics.scaledDensity
+            while (tamanho > minimo && tv.paint.measureText(tv.text.toString()) > largura) {
+                tamanho -= 1f
+                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, tamanho)
+            }
+        }
+    }
+
     fun vigiarQr(
         activity: Activity, qr: ImageView, codigo: TextView, situacao: TextView, tamanhoDp: Int,
         aoEntrar: () -> Unit,
@@ -93,6 +114,7 @@ object ContaTela {
                 }
                 if (pedido != null) {
                     codigo.text = pedido.codigo
+                    encaixar(codigo)
                     qr.setImageBitmap(runCatching { QrCodeGerador.paraBitmap(pedido.url, (tamanhoDp * d).toInt()) }.getOrNull())
                     situacao.text = "Esperando o celular…"
                     val inicio = System.currentTimeMillis()
