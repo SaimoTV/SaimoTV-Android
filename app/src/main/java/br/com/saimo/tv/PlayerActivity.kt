@@ -316,13 +316,16 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener {
         Vr.camadaDeToque(raiz, 1) {
             if (base.visibility == View.VISIBLE) esconderControles() else mostrarControles(focarLinha = false)
         }
+        // No celular o tempo escrito fica colado na barra: tocar nele não pode
+        // levar o filme para o começo ou para o fim.
         Vr.arrastavel(linha, barra,
             aoMover = { fracao -> arrastarPara(fracao) },
             aoSoltar = { fracao ->
                 arrastarPara(fracao)
                 handler.removeCallbacks(confirmarPulo)
                 confirmarPulo.run()
-            })
+            },
+            soSobreABarra = Vr.celular)
     }
 
     /** O ponto sob o dedo vira o destino do pulo, mostrado na bolha até soltar. */

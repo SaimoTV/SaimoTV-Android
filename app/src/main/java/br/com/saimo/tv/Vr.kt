@@ -275,22 +275,39 @@ object Vr {
      * maior que a barra de 6 dp, que o olhar não acertaria — e a posição é
      * medida sobre a [barra]: [aoMover] a cada movimento (para mostrar o
      * tempo), [aoSoltar] no fim, que é quando se pula.
+     *
+     * [soSobreABarra] (celular): o toque só conta se começar em cima da barra
+     * (com folga de 24 dp nas pontas), para que tocar no tempo escrito ao lado
+     * não leve o filme para o começo ou para o fim.
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun arrastavel(area: View, barra: View, aoMover: (Float) -> Unit, aoSoltar: (Float) -> Unit) {
+    fun arrastavel(area: View, barra: View, aoMover: (Float) -> Unit, aoSoltar: (Float) -> Unit,
+                   soSobreABarra: Boolean = false) {
         area.isClickable = true
         area.minimumHeight = dp(area.context, 56)
         area.setOnClickListener { }
         val local = IntArray(2)
+        // Só o toque que começou valendo move e solta: um que começou fora da
+        // barra (no tempo escrito) ainda recebe o UP, e soltar ali pularia para o começo.
+        var arrastando = false
         area.setOnTouchListener { v, e ->
             barra.getLocationOnScreen(local)
             val largura = (barra.width - barra.paddingLeft - barra.paddingRight).coerceAtLeast(1)
             val fracao = ((e.rawX - local[0] - barra.paddingLeft) / largura).coerceIn(0f, 1f)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v.parent?.requestDisallowInterceptTouchEvent(true); aoMover(fracao); true }
-                MotionEvent.ACTION_MOVE -> { aoMover(fracao); true }
-                MotionEvent.ACTION_UP -> { aoSoltar(fracao); v.performClick(); true }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_DOWN -> {
+                    val folga = dp(v.context, 24)
+                    arrastando = !soSobreABarra ||
+                        (e.rawX >= local[0] - folga && e.rawX <= local[0] + barra.width + folga)
+                    if (arrastando) { v.parent?.requestDisallowInterceptTouchEvent(true); aoMover(fracao) }
+                    arrastando
+                }
+                MotionEvent.ACTION_MOVE -> { if (arrastando) aoMover(fracao); arrastando }
+                MotionEvent.ACTION_UP -> {
+                    if (arrastando) { arrastando = false; aoSoltar(fracao); v.performClick(); true } else false
+                }
+                // Arraste interrompido pelo sistema: pula para onde o dedo estava, sem deixar o pulo pendente.
+                MotionEvent.ACTION_CANCEL -> { if (arrastando) { arrastando = false; aoSoltar(fracao) }; true }
                 else -> false
             }
         }

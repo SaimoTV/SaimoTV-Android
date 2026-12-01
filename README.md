@@ -288,7 +288,8 @@ nem o endereço.
   no óculos) fazer tudo o que o D-pad faz: barra sobre o vídeo no ao vivo
   (lista, canal acima/abaixo, guia, fontes, anterior, número, opções), lista e
   teclado que fecham tocando fora, painéis com "Fechar", barra de tempo que se
-  arrasta, ±10 s, botão Voltar nas telas (no óculos) e dicas de tela em
+  arrasta ou aceita um toque (no celular só vale o toque que começa em cima da
+  barra: tocar no tempo escrito ao lado não leva o filme ao começo nem ao fim), ±10 s, botão Voltar nas telas (no óculos) e dicas de tela em
   linguagem de toque. O vídeo usa TextureView nesse modo.
 - No celular e no tablet o app fica em tela cheia: as barras de navegação e
   de status somem em todas as telas e painéis (`Vr.telaCheia`); um deslize da
