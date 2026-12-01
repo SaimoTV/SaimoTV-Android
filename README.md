@@ -511,6 +511,10 @@ adb shell am start -a android.intent.action.VIEW -d "saimo://canal?n=Band"
 python3 scripts/gen_icons.py     # ícone (legado e em camadas) e banner a partir da arte do Mac, com folga para o Fire TV
 ```
 
+## QR Code (3.5.4)
+
+`QrCodeGerador.kt` (QR da Conta Saimo e dos Add-ons) gerava QR que nenhum leitor aceitava: o polinômio de Reed-Solomon tinha um termo a mais e era lido ao contrário, e da versão 7 em diante o alinhamento sobre a linha de tempo não era desenhado. Conferido com o leitor do macOS (CoreImage) e o zbar nas versões 1 a 10; `QrCodeGeradorTest` usa o vetor da norma ("HELLO WORLD" 1-M).
+
 ## Perfis, Kids e controle parental (3.2.0)
 
 Contrato comum dos apps: `SaimoPlayer/docs/perfis.md`. Até 10 perfis, cada um com avatar (21, de

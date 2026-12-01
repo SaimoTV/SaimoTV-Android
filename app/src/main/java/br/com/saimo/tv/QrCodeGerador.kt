@@ -203,28 +203,34 @@ object QrCodeGerador {
     private fun gfMul(a: Int, b: Int): Int =
         if (a == 0 || b == 0) 0 else GF_EXP[(GF_LOG[a] + GF_LOG[b]) % 255]
 
-    private fun gerarPolinomioRs(grau: Int): IntArray {
-        var poly = IntArray(grau + 1)
-        poly[grau] = 1
+    /**
+     * Divisor de Reed-Solomon de grau [grau], sem o termo líder (sempre 1), do
+     * coeficiente mais alto para o mais baixo — como na norma. A versão anterior
+     * guardava grau + 1 termos e lia na ordem invertida: a correção de erros saía
+     * errada e nenhum leitor aceitava o QR (o da conta no TV Box não funcionava).
+     */
+    internal fun gerarPolinomioRs(grau: Int): IntArray {
+        val poly = IntArray(grau)
+        poly[grau - 1] = 1
         var raiz = 1
         for (i in 0 until grau) {
-            for (j in 0 until poly.size) {
+            for (j in 0 until grau) {
                 poly[j] = gfMul(poly[j], raiz)
-                if (j + 1 < poly.size) poly[j] = poly[j] xor poly[j + 1]
+                if (j + 1 < grau) poly[j] = poly[j] xor poly[j + 1]
             }
             raiz = gfMul(raiz, 2)
         }
         return poly
     }
 
-    private fun calcularEc(dados: IntArray, gerador: IntArray, ecLen: Int): IntArray {
+    internal fun calcularEc(dados: IntArray, gerador: IntArray, ecLen: Int): IntArray {
         val rem = IntArray(ecLen)
         for (b in dados) {
             val fator = b xor rem[0]
             System.arraycopy(rem, 1, rem, 0, ecLen - 1)
             rem[ecLen - 1] = 0
             for (i in 0 until ecLen) {
-                rem[i] = rem[i] xor gfMul(gerador[ecLen - 1 - i], fator)
+                rem[i] = rem[i] xor gfMul(gerador[i], fator)
             }
         }
         return rem
@@ -263,10 +269,13 @@ object QrCodeGerador {
             marcar(6, i, escuro)
         }
 
+        // Só os três cantos dos finders ficam sem alinhamento. Os centros sobre a
+        // linha de tempo (da versão 7 em diante) têm o padrão desenhado por cima.
         val centros = CENTROS_ALINHAMENTO[versao - 1]
-        for (cy in centros) {
-            for (cx in centros) {
-                if (funcao[cy * n + cx]) continue
+        val ultimo = centros.size - 1
+        for ((iy, cy) in centros.withIndex()) {
+            for ((ix, cx) in centros.withIndex()) {
+                if ((ix == 0 && iy == 0) || (ix == 0 && iy == ultimo) || (ix == ultimo && iy == 0)) continue
                 for (dy in -2..2) {
                     for (dx in -2..2) {
                         val dist = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
