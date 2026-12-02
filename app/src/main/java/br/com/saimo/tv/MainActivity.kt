@@ -297,6 +297,16 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         if (Remote.channels.isEmpty()) Remote.loadCached(this)
         channels.layoutManager = LinearLayoutManager(this)
         channels.adapter = adapter
+        // O foco pode entrar na lista sem passar por focusRow (vindo do menu do
+        // topo, do título "Canais" ou das seções): o índice acompanha a linha
+        // que de fato ficou em foco. Sem isso a seta seguinte partia do canal
+        // antigo e pulava vários de uma vez.
+        channels.viewTreeObserver.addOnGlobalFocusChangeListener { _, novo ->
+            if (novo == null || !channels.hasFocus()) return@addOnGlobalFocusChangeListener
+            val linha = channels.findContainingItemView(novo) ?: return@addOnGlobalFocusChangeListener
+            val pos = channels.getChildAdapterPosition(linha)
+            if (pos != RecyclerView.NO_POSITION && pos != listaFoco) { listaFoco = pos; mostrarPrevia(pos) }
+        }
         // As linhas têm todas a mesma altura, então o RecyclerView pode pular a
         // remedição a cada mudança — é o que tira o engasgo ao rolar a lista.
         channels.setHasFixedSize(true)
@@ -835,6 +845,13 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> {
                 when {
                     !listOpen -> { zapear(1); true }
+                    // Do menu do topo, para baixo volta sempre ao canal da lista.
+                    // Antes a busca de foco do sistema decidia: debaixo dos itens
+                    // da direita do menu (Favoritos, Rádios, Apoie…) só há o
+                    // vídeo, que não é focável, e o foco ficava preso no menu.
+                    keyCode == KeyEvent.KEYCODE_DPAD_DOWN && menuGlobal?.hasFocus() == true && ordered.isNotEmpty() -> {
+                        focusRow(listaFoco.coerceIn(0, ordered.size - 1)); true
+                    }
                     channels.hasFocus() && keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN -> { pularSecao(1); true }
                     channels.hasFocus() -> { moverFoco(passo(event)); true }
                     else -> super.onKeyDown(keyCode, event)
