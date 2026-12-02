@@ -14,6 +14,10 @@ object Transmitir {
         val capa: String? = null,
         val posicaoMs: Long = 0,
         val aoVivo: Boolean = false,
+        /** A fonte só abre com cabeçalho (referer, user-agent...) que o Chromecast não manda. */
+        val exigeCabecalho: Boolean = false,
+        /** Outras fontes do mesmo canal/título: se esta não puder ir, o app oferece uma que possa. */
+        val alternativas: List<String> = emptyList(),
     )
 
     @Volatile var acao: ((Activity, Pedido) -> Unit)? = null

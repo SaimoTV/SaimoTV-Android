@@ -310,9 +310,16 @@ nem o endereço.
 **Nada de terceiros**: nenhum recurso depende de outro app instalado (o trailer
 via YouTube saiu na 2.0 por isso).
 
-## Sem motor de torrent
+## Motor de torrent (de volta na 3.5.5)
 
-Desde a 3.3.6 a TV Box não leva o motor de torrent (era metade do APK: 10 MB para 4 MB). Fonte torrent de addon toca só com Debrid ativo; sem Debrid, o player pula para a próxima fonte ou oferece o Debrid.
+Na 3.3.6 o motor saiu da TV Box (era metade do APK). Na 3.5.5 ele voltou, leve: o `SaimoTorrent` perdeu as bibliotecas em C (SHA em Rust puro, sem TLS) e o `libsaimotorrent.so` ocupa 1,8 MB (arm64) e 1,6 MB (armv7) comprimidos. TV Box ~7,9 MB, celular ~9,3 MB. Fonte torrent de addon sem Debrid toca pelo motor (`MotorTorrent.kt`, servidor em 127.0.0.1); com Debrid, vai pelo Debrid, e se o Debrid não tiver o torrent pronto (fora do cache) toca pelo motor em vez de pular a fonte. Testado no emulador arm64: Sintel com 33 pares, vídeo saindo pelo servidor local.
+
+## Celular: ao vivo, transmissão e downloads (3.5.5)
+
+- **Lista de canais na lateral** (`GavetaDeCanais.kt`): no player ao vivo, o botão de lista ou deslizar para a direita a partir do terço esquerdo abre as categorias e os canais por cima do vídeo, como no TV Box; o canal continua tocando e escolher outro troca sem sair. Voltar ou tocar fora fecha.
+- **Cadeado** (`TravaDaTela.kt`), igual ao de filmes e séries: trancada, deslizar não troca de canal e nada abre sem querer; tocar mostra o cadeado de destravar.
+- **Chromecast** (`Chromecast.kt`): antes de mandar, o app pede o começo da fonte como o Chromecast pediria (sem os cabeçalhos do app, com Origin) e descobre o tipo real (lista de canais tem HLS sem `.m3u8` no nome, que ia como MP4 e falhava calado), se o servidor libera o Chromecast (HLS/DASH precisam de CORS) e se o formato abre lá (MPEG-TS puro, RTMP, arquivo local e o motor de torrent não abrem). O que não pode ir é avisado com o motivo; se outra fonte do canal puder, o app oferece. Se a TV aceitar e não abrir, avisa.
+- **Downloads** (`BaixadorRapido.kt`): o gerenciador de downloads do Android (uma conexão, buffer pequeno) deu lugar a um baixador com blocos de 8 MB e até 6 conexões ao mesmo tempo, retomada depois de fechar o app (`<arquivo>.saimo`), recuo quando o servidor recusa conexões extras (403/429/503) e notificação com velocidade. No mesmo servidor: 1 conexão 1,3 MB/s, 6 conexões 11,4 MB/s. Episódio de 419 MB baixado no emulador em cerca de 1 minuto, blocos conferidos com a origem. Downloads antigos (id ≥ 0) continuam pelo gerenciador do Android.
 
 ## Ajustes e acessibilidade
 

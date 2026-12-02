@@ -128,7 +128,7 @@ class CelularPlayerActivity : AppCompatActivity() {
 
     override fun onPictureInPictureModeChanged(naJanelinha: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(naJanelinha, config)
-        if (naJanelinha) { mostrarControles(false); aviso.visibility = View.GONE }
+        if (naJanelinha) { mostrarControles(false); aviso.visibility = View.GONE; gaveta.fechar() }
     }
 
     // ---------- tocar ----------
@@ -156,6 +156,7 @@ class CelularPlayerActivity : AppCompatActivity() {
         player.playWhenReady = true
         handler.postDelayed(prazo, PRAZO_MS)
         Preferencias.ultimoCanal = canal.name
+        if (::gaveta.isInitialized) gaveta.canalMudou(canal)
         atualizarInfo()
         mostrarControles(true)
     }
@@ -229,6 +230,24 @@ class CelularPlayerActivity : AppCompatActivity() {
 
     private lateinit var osd: OsdDoCanal
     private lateinit var lateralCanais: LinearLayout
+    private lateinit var gaveta: GavetaDeCanais
+    private lateinit var trava: TravaDaTela
+
+    /** Todos os canais da tela de TV (a gaveta navega por eles, por categoria). */
+    private fun canaisDaTela(): List<Channel> =
+        CanaisDaPessoa.peneirar(this, br.com.saimo.tv.FontesDesativadas.peneirarCanais(Categorias.ordenar(br.com.saimo.tv.MinhasListas.canaisDaTela())))
+
+    private fun abrirGaveta() {
+        val atual = canais.getOrNull(indice)
+        val todos = canaisDaTela()
+        // A lista que o player percorre veio de uma categoria (ou de todos): a gaveta abre nela.
+        val categoria = if (atual == null || canais.size >= todos.size) null
+            else if (canais.all { Favorites.contains(it.name) }) Categorias.FAVORITOS
+            else Categorias.de(atual)
+        gaveta.abrir(atual, categoria)
+        // O botão que abriu a lista mostra os controles de novo ao terminar: some com eles depois.
+        handler.post { mostrarControles(false) }
+    }
     private var numeros: Map<String, Int>? = null
 
     private fun numeroDoCanal(canal: Channel): Int? {
@@ -307,6 +326,11 @@ class CelularPlayerActivity : AppCompatActivity() {
                 mostrarControles(controles.visibility != View.VISIBLE); return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val dx = e2.x - (e1?.x ?: e2.x)
+                // Deslizar para a direita a partir do terço esquerdo: abre a lista de canais.
+                if (abs(vx) > abs(vy) && dx > Ui.dp(this@CelularPlayerActivity, 60f) && (e1?.x ?: 0f) < video.width / 3f) {
+                    abrirGaveta(); return true
+                }
                 val dy = e2.y - (e1?.y ?: e2.y)
                 if (abs(vy) > abs(vx) && abs(dy) > Ui.dp(this@CelularPlayerActivity, 60f)) {
                     tocar(if (dy < 0) indice + 1 else indice - 1); return true
@@ -332,6 +356,7 @@ class CelularPlayerActivity : AppCompatActivity() {
             setPadding(Ui.dp(context, 20f), Ui.dp(context, 16f), Ui.dp(context, 20f), 0)
         }
         topo.addView(icone(R.drawable.ic_arrow_back, getString(R.string.celular_voltar)) { finish() })
+        topo.addView(icone(R.drawable.ic_list, getString(R.string.celular_lista_canais)) { abrirGaveta() })
         val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 14f), 0, Ui.dp(context, 8f), 0) }
         nome = Ui.texto(this, 20f, negrito = true).apply { isSingleLine = true }
         programa = Ui.texto(this, 14f, Ui.SECUNDARIO).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
@@ -356,9 +381,11 @@ class CelularPlayerActivity : AppCompatActivity() {
         if (br.com.saimo.tv.Transmitir.disponivel) topo.addView(icone(R.drawable.ic_cast, getString(R.string.celular_cast)) {
             val canal = canais.getOrNull(indice) ?: return@icone
             val f = canal.sources.getOrNull(fonte) ?: return@icone
+            val exige = !f.referer.isNullOrBlank() || !f.userAgent.isNullOrBlank() || f.headers.isNotEmpty() || f.key != null
+            // O canal segue tocando aqui até a TV confirmar (se não der para transmitir, nada muda).
             br.com.saimo.tv.Transmitir.acao?.invoke(this, br.com.saimo.tv.Transmitir.Pedido(f.url, canal.name,
-                Epg.nowNext(canal.name)?.first?.title, canal.logo, aoVivo = true))
-            player.pause()
+                Epg.nowNext(canal.name)?.first?.title, canal.logo, aoVivo = true, exigeCabecalho = exige,
+                alternativas = canal.sources.filter { it.referer.isNullOrBlank() && it.headers.isEmpty() && it.key == null }.map { it.url }))
         })
         controles.addView(topo)
 
@@ -369,6 +396,7 @@ class CelularPlayerActivity : AppCompatActivity() {
         controles.addView(rodape)
         // Canal anterior e seguinte, nas laterais (deslizar também troca).
         val lateral = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(0, 0, Ui.dp(context, 8f), 0) }
+        lateral.addView(icone(R.drawable.ic_lock_open, getString(R.string.player_trancar)) { mostrarControles(false); trava.trancar() })
         lateral.addView(icone(R.drawable.ic_arrow_up, getString(R.string.celular_canal_anterior)) { tocar(indice - 1) })
         lateral.addView(icone(R.drawable.ic_arrow_down, getString(R.string.celular_proximo_canal)) { tocar(indice + 1) })
         lateralCanais = lateral
@@ -390,6 +418,25 @@ class CelularPlayerActivity : AppCompatActivity() {
             setOnClickListener { tocar(indice) }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(this@CelularPlayerActivity, 16f) })
         raiz.addView(aviso, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+
+        gaveta = GavetaDeCanais(this, todos = { canaisDaTela() }, numero = { numeroDoCanal(it) }) { lista, i ->
+            canais = lista
+            CanaisNoAr.lista = lista
+            tocar(i)
+        }
+        raiz.addView(gaveta.vista, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        trava = TravaDaTela(this) { trancada -> if (!trancada) mostrarControles(true) }
+        raiz.addView(trava.vista, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Voltar: com a tela trancada só mostra o cadeado; com a lista aberta, fecha a lista.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    trava.trancada -> trava.mostrarDestravar()
+                    gaveta.aberta -> gaveta.fechar()
+                    else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
+                }
+            }
+        })
         return raiz
     }
 

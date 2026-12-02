@@ -176,6 +176,8 @@ internal class AbaDownloads(private val tela: AppCompatActivity, private val com
             Ui.tocavel(this)
             setOnClickListener {
                 if (pronto != null) PlayerActivity.abrir(c, item.alvo, item.temporada, item.episodio, directUrl = pronto)
+                // Falhou (rede caiu de vez, servidor recusou): tocar tenta de novo de onde parou.
+                else if (estado?.falhou == true && item.idDoDownload < 0) { BaixadorRapido.tentarDeNovo(c, item); montar() }
             }
             setOnLongClickListener { apagar(item); true }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -305,6 +307,7 @@ class DownloadsActivity : AppCompatActivity() {
         }
         raiz.addView(aba.vista)
         setContentView(raiz)
+        Baixados.retomar(this)
         aba.aoAbrir()
     }
 }

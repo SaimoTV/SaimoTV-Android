@@ -17,10 +17,11 @@ import java.io.File
 /**
  * Filmes e episódios baixados para ver sem internet.
  *
- * Quem baixa é o gerenciador de downloads do próprio Android: ele mostra o
- * andamento na notificação, continua depois de a rede cair e não pesa nada
- * no APK. Os arquivos ficam na pasta do app (Android/data/com.saimo.tv/files/
- * Movies), sem pedir permissão; desinstalar o app apaga junto.
+ * Desde a 3.5.5 quem baixa é o [BaixadorRapido] (várias conexões ao mesmo
+ * tempo, retomada depois de fechar o app); os downloads antigos, feitos pelo
+ * gerenciador do Android (id >= 0), continuam aparecendo. Os arquivos ficam na
+ * pasta do app (Android/data/com.saimo.tv/files/Movies), sem pedir permissão;
+ * desinstalar o app apaga junto.
  *
  * Como no app antigo, só arquivo direto (MP4, MKV...): fonte HLS não tem um
  * arquivo só para baixar.
@@ -30,6 +31,8 @@ internal object Baixados {
 
     private const val PREFS = "celular_baixados"
     private const val LISTA = "lista"
+    /** Item baixado pelo [BaixadorRapido] (os do gerenciador do Android têm id >= 0). */
+    const val ID_SAIMO = -1L
 
     data class Item(
         val alvo: Alvo,
@@ -78,7 +81,7 @@ internal object Baixados {
     fun de(c: Context, alvo: Alvo, temporada: Int = 0, episodio: Int = 0): Item? =
         todos(c).firstOrNull { it.chave == chave(alvo, temporada, episodio) }
 
-    fun estado(c: Context, item: Item): Estado? = runCatching {
+    fun estado(c: Context, item: Item): Estado? = if (item.idDoDownload < 0) BaixadorRapido.estado(item.chave, File(item.arquivo)) else runCatching {
         gerenciador(c).query(DownloadManager.Query().setFilterById(item.idDoDownload)).use { cur ->
             if (!cur.moveToFirst()) return@use null
             Estado(
@@ -139,23 +142,20 @@ internal object Baixados {
         val nome = (r.alvo.titulo + if (temporada > 0) " T${temporada}E$numero" else "")
             .replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim().take(80) + ".$extensao"
         val arquivo = File(pasta, nome)
-        val pedido = DownloadManager.Request(Uri.parse(url))
-            .setTitle(if (temporada > 0) "${r.alvo.titulo} · T$temporada E$numero" else r.alvo.nomeCompleto)
-            .setDescription("Saimo TV")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationUri(Uri.fromFile(arquivo))
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(false)
-            .addRequestHeader("User-Agent", Playback.DEFAULT_USER_AGENT)
-        val id = gerenciador(c).enqueue(pedido)
-        val item = Item(r.alvo, temporada, numero, capa, id, arquivo.path, System.currentTimeMillis())
+        val item = Item(r.alvo, temporada, numero, capa, ID_SAIMO, arquivo.path, System.currentTimeMillis())
         gravar(c, todos(c).filterNot { it.chave == item.chave } + item)
+        BaixadorRapido.iniciar(c, item.chave, url, arquivo, item.rotulo)
         return true
     }
 
+    /** Downloads parados no meio (app fechado, rede caiu) continuam. */
+    fun retomar(c: Context) = BaixadorRapido.retomar(c, todos(c).filter { it.idDoDownload < 0 })
+
     fun remover(c: Context, item: Item) {
-        runCatching { gerenciador(c).remove(item.idDoDownload) }
+        if (item.idDoDownload < 0) BaixadorRapido.cancelar(item.chave)
+        else runCatching { gerenciador(c).remove(item.idDoDownload) }
         runCatching { File(item.arquivo).delete() }
+        runCatching { File(item.arquivo + ".saimo").delete() }
         gravar(c, todos(c).filterNot { it.chave == item.chave })
     }
 }

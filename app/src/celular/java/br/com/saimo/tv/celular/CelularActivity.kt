@@ -70,6 +70,8 @@ class CelularActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Chromecast.ligar(this)
+        // Downloads que pararam quando o app fechou continuam.
+        Baixados.retomar(this)
         // A última TV pareada volta sozinha (controle e som no fone).
         ConnectCliente.iniciar(this)
         setContentView(montarTela())

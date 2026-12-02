@@ -456,4 +456,20 @@ Canal: %2$s</string>
     <string name="celular_canais_ocultos_dica">%d canal(is): toque para mostrar de novo</string>
     <string name="celular_canais_ocultos_reexibir">Toque para mostrar de novo na lista</string>
     <string name="celular_continuar_tirado">Tirado do Continue assistindo</string>
+    <string name="celular_canais_titulo">Canais</string>
+    <string name="celular_lista_canais">Lista de canais</string>
+    <string name="celular_cast_nao_da">Este canal não pode ser transmitido para a TV: %1$s</string>
+    <string name="celular_cast_testando">Conferindo se o canal pode ser transmitido…</string>
+    <string name="celular_cast_falhou">A TV não conseguiu abrir este canal. Tente outra fonte ou use o Saimo Connect.</string>
+    <string name="celular_cast_motivo_local">o vídeo está no próprio celular</string>
+    <string name="celular_cast_motivo_formato">o formato (MPEG-TS/RTMP) não abre no Chromecast</string>
+    <string name="celular_cast_motivo_cabecalho">a fonte exige um acesso que só o app consegue fazer</string>
+    <string name="celular_cast_motivo_cors">o servidor da fonte bloqueia o Chromecast</string>
+    <string name="celular_cast_motivo_fora">a fonte não respondeu</string>
+    <string name="celular_cast_outra_fonte">Transmitir pela fonte %1$d, que funciona no Chromecast?</string>
+    <string name="celular_download_pronto">Download concluído</string>
+    <plurals name="celular_baixando_n">
+        <item quantity="one">Baixando %d título</item>
+        <item quantity="other">Baixando %d títulos</item>
+    </plurals>
 </resources>

@@ -13,6 +13,7 @@
     <!-- Som da TV no fone com a tela apagada; Android 17: falar com a TV na rede. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -20,6 +21,8 @@
     <application>
         <service android:name=".celular.SomDaTv" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".celular.PararSom" android:exported="false" />
+        <!-- Downloads de filmes e episódios (BaixadorRapido): várias conexões, notificação de andamento. -->
+        <service android:name=".celular.BaixadorServico" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity
             android:name=".celular.RemotoActivity"
             android:exported="false"
