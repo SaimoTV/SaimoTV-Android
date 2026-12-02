@@ -130,7 +130,12 @@ class PerfisActivity : AppCompatActivity() {
         val grade = GridLayout(this).apply {
             clipChildren = false
             clipToPadding = false
-            columnCount = minOf(total, 6)
+            // Quantas colunas cabem: no celular em pé são duas. Com seis fixas,
+            // o terceiro item (o "+" depois do segundo perfil) saía da tela e
+            // não dava mais para criar perfil.
+            val larguraDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+            val cabem = ((larguraDp - 80) / 155).toInt().coerceAtLeast(1)
+            columnCount = minOf(total, 6, cabem)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(26) }
         }
@@ -263,14 +268,17 @@ class PerfisActivity : AppCompatActivity() {
             })
             TecladoSaimo.ligar(this)
         }
-        topo.addView(campo, LinearLayout.LayoutParams(dp(380), ViewGroup.LayoutParams.WRAP_CONTENT))
+        // No celular em pé não cabem 380 dp ao lado do avatar: o campo encolhe.
+        val larguraDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        topo.addView(campo, LinearLayout.LayoutParams(dp(minOf(380, larguraDp - 80 - 84 - 22)), ViewGroup.LayoutParams.WRAP_CONTENT))
         coluna.addView(topo)
         coluna.addView(sub("Escolha um avatar").apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(16) })
 
         val grade = GridLayout(this).apply {
             clipChildren = false
             clipToPadding = false
-            columnCount = 11
+            // Onze por linha na TV; no celular, quantos couberem (62 dp cada).
+            columnCount = ((larguraDp - 80) / 62).coerceIn(1, 11)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(8) }
         }
