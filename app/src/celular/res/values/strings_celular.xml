@@ -472,4 +472,5 @@ Canal: %2$s</string>
         <item quantity="one">Baixando %d título</item>
         <item quantity="other">Baixando %d títulos</item>
     </plurals>
+    <string name="celular_ep_curto">E%1$d</string>
 </resources>

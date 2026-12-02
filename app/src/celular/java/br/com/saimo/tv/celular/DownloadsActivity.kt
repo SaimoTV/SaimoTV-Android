@@ -141,6 +141,36 @@ internal class AbaDownloads(private val tela: AppCompatActivity, private val com
         return card
     }
 
+    /** Imagens dos episódios por série e temporada (TMDB), guardadas enquanto a tela vive. */
+    private val imagensDosEps = HashMap<String, Map<Int, String?>>()
+
+    private fun imagemDoEpisodio(item: Baixados.Item, pronto: Boolean): View {
+        val c = tela
+        val caixa = FrameLayout(c).apply { background = Ui.fundo(Ui.CARTAO_FORTE, 10f, c); clipToOutline = true }
+        val foto = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        caixa.addView(foto, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        caixa.addView(Ui.texto(c, 13f, if (pronto) Ui.FUNDO else Ui.TEXTO, negrito = true).apply {
+            text = c.getString(R.string.celular_ep_curto, item.episodio)
+            background = Ui.fundo(if (pronto) Ui.ACENTO else 0xCC0B0E14.toInt(), 6f, c)
+            setPadding(Ui.dp(c, 6f), Ui.dp(c, 2f), Ui.dp(c, 6f), Ui.dp(c, 2f))
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = Ui.dp(c, 4f); bottomMargin = Ui.dp(c, 4f)
+        })
+        val chave = "${chaveDaSerie(item)}|${item.temporada}"
+        fun mostrar(mapa: Map<Int, String?>) {
+            val url = mapa[item.episodio] ?: item.capa.takeIf { it.isNotBlank() } ?: return
+            foto.load(url) { crossfade(true) }
+        }
+        imagensDosEps[chave]?.let { mostrar(it) } ?: tela.lifecycleScope.launch(semDerrubar) {
+            val id = item.alvo.tmdbId.takeIf { it > 0 }
+                ?: runCatching { br.com.saimo.tv.Titulos.resolver(c, item.alvo)?.tmdbId }.getOrNull() ?: 0
+            val mapa = if (id > 0) br.com.saimo.tv.Detalhes.temporada(id, item.temporada).associate { it.numero to it.imagem } else emptyMap()
+            imagensDosEps[chave] = mapa
+            mostrar(mapa)
+        }
+        return caixa
+    }
+
     private fun capaDe(item: Baixados.Item, larg: Float, alt: Float): View {
         val c = tela
         return FrameLayout(c).apply {
@@ -185,10 +215,8 @@ internal class AbaDownloads(private val tela: AppCompatActivity, private val com
             }
         }
         if (emSerie) {
-            // O número do episódio grande, no lugar da capa.
-            linha.addView(Ui.texto(c, 22f, if (pronto != null) Ui.ACENTO else Ui.SECUNDARIO, negrito = true).apply {
-                text = item.episodio.toString(); gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(Ui.dp(c, 44f), ViewGroup.LayoutParams.WRAP_CONTENT))
+            // A imagem do episódio (como na ficha), com o número por cima.
+            linha.addView(imagemDoEpisodio(item, pronto != null), LinearLayout.LayoutParams(Ui.dp(c, 120f), Ui.dp(c, 68f)))
         } else linha.addView(capaDe(item, 56f, 84f), LinearLayout.LayoutParams(Ui.dp(c, 56f), Ui.dp(c, 84f)))
         val textos = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(c, 12f), 0, Ui.dp(c, 8f), 0) }
         textos.addView(Ui.texto(c, 15f, negrito = true).apply {
