@@ -606,7 +606,7 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
 
 `./gradlew bundleTvLoja` gera o AAB da TV para o **mesmo cadastro** do celular na Play
 (`com.saimo.tv`), na faixa de Android TV: id `com.saimo.tv` e código de versão `1` + o do celular
-(1030506 para a 3.5.6), para não colidir com o AAB do celular. O APK do site continua `br.com.saimo.tv`
+(1030506 para a 3.5.6) e Android 7+ (minSdk 24, exigido pela Proteção Automática da Play; o APK do site segue no 6), para não colidir com o AAB do celular. O APK do site continua `br.com.saimo.tv`
 e os dois convivem na mesma TV (a autoridade da busca do sistema agora é `<id do app>.busca`; fixa em
 `br.com.saimo.tv.busca`, a versão da Play não instalava numa TV que já tinha o APK do site).
 

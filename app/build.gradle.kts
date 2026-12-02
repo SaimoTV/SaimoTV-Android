@@ -212,6 +212,10 @@ kotlin {
  * celular (30506) no mesmo cadastro. O APK do site continua br.com.saimo.tv.
  */
 androidComponents {
+    // A Proteção Automática da Play exige Android 7 (24) ou mais novo; o APK do site segue no 6 (23).
+    beforeVariants(selector().withBuildType("loja").withFlavor("aparelho" to "tv")) { variante ->
+        variante.minSdk = 24
+    }
     onVariants(selector().withBuildType("loja").withFlavor("aparelho" to "tv")) { variante ->
         variante.applicationId.set("com.saimo.tv")
         variante.outputs.forEach { saida ->
