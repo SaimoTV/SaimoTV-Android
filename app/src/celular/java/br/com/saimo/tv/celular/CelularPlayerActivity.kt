@@ -50,7 +50,9 @@ import kotlin.math.abs
  * troca de canal. Ao sair do app com o vídeo tocando, vira janelinha.
  */
 @UnstableApi
-class CelularPlayerActivity : AppCompatActivity() {
+class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAoDirigir {
+
+    override fun pausarAoDirigir() { if (::player.isInitialized) player.pause() }
 
     private lateinit var player: ExoPlayer
     private lateinit var video: PlayerView

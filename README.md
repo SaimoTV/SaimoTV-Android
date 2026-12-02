@@ -120,12 +120,19 @@ largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
 - **Android Auto (tudo, só som)**: raiz com Continuar, TV, On Demand e Rádios. TV: favoritos,
   Eventos e canais por categoria; On Demand: Filmes, Séries (temporadas e episódios), Animes,
   Doramas, Novelas, Novelinhas e Kids, por letra; busca e pedido por voz ("tocar Globo no
-  Saimo"); retoma de onde parou. Vídeo com o carro andando o Google não libera; com o carro
-  parado depende da liberação dele (ver abaixo).
+  Saimo"); retoma de onde parou. No carro aparece o nome do canal e o programa no ar (guia já
+  baixado no aparelho); tocar um canal ou rádio monta a fila com a pasta dele, e o avançar/voltar
+  do volante troca de canal (no último volta ao primeiro). Vídeo no Android Auto (celular ligado no
+  carro) o Google não libera para apps fora do programa de teste dele; com o carro andando, nunca.
   Android Auto só lista por padrão apps instalados pela Play Store: instalando o APK por fora, ligue
-  "Fontes desconhecidas" nas opções de desenvolvedor do Android Auto. No Android Automotive (carros
-  com Android embutido, versão 15+) o Media Center só lista apps no modelo novo "media template"
-  (Car App Library), que o Saimo ainda não usa; o `AndroidManifest` já declara `com.android.automotive`.
+  "Fontes desconhecidas" nas opções de desenvolvedor do Android Auto.
+- **Android Automotive (carros com Android embutido)**: o mesmo pacote entra como app de vídeo
+  estacionado (`android:appCategory="video"`, `android.hardware.type.automotive` não exigido, telas
+  sem exigir tela em pé, barra de voltar do sistema com `display_compatibility`). Parado, abre e toca
+  vídeo como no celular, deitado; quando o carro anda o sistema cobre a tela e o vídeo pausa (`Carro.kt`
+  pausa no onPause; os players também pausam no onStop) e volta ao estacionar. O Media Center do carro
+  lista o Saimo (som). Testado no emulador `SaimoCarro` (Automotive 15): marcha e velocidade por
+  `adb shell cmd car_service inject-vhal-event 0x11400400 8` (D) e `0x11600207 30` (km/h).
   Controle do TV Box pelo celular testado ponta a ponta (ver `SaimoTV-Android/README.md`, seção Saimo Connect).
 
 - **Conta** (`CelularContaActivity`): entrar, criar conta, esqueci a senha (código

@@ -10,6 +10,7 @@ import br.com.saimo.tv.Alvo
 import br.com.saimo.tv.Categorias
 import br.com.saimo.tv.CategoriasVod
 import br.com.saimo.tv.Channel
+import br.com.saimo.tv.Epg
 import br.com.saimo.tv.Favorites
 import br.com.saimo.tv.FontesDesativadas
 import br.com.saimo.tv.Generos
@@ -68,6 +69,12 @@ internal class CatalogoCarro(private val ctx: Context) {
 
     /** Onde retomar um título que estava em andamento. */
     val inicios = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Em que pasta o carro viu cada canal e rádio: tocar um deles monta a fila
+     * com a pasta inteira, e o avançar/voltar do volante troca de canal.
+     */
+    private val pastaDe = ConcurrentHashMap<String, String>()
 
     // ---------- peças ----------
 
@@ -135,6 +142,24 @@ internal class CatalogoCarro(private val ctx: Context) {
     // ---------- navegação ----------
 
     suspend fun filhos(pai: String): List<MediaItem> {
+        val itens = montarFilhos(pai)
+        for (it in itens) if (it.mediaMetadata.isPlayable == true && (it.mediaId.startsWith(CANAL) || it.mediaId.startsWith(RADIO))) pastaDe[it.mediaId] = pai
+        return itens
+    }
+
+    /**
+     * A fila de quem tocou um canal ou rádio pelo carro: os da mesma pasta, já
+     * prontos, e a posição do escolhido. Nula fora disso (filme, episódio, voz).
+     */
+    suspend fun fila(id: String): Pair<List<MediaItem>, Int>? {
+        val pai = pastaDe[id] ?: return null
+        val lista = filhos(pai).filter { it.mediaMetadata.isPlayable == true && (it.mediaId.startsWith(CANAL) || it.mediaId.startsWith(RADIO)) }
+            .mapNotNull { resolver(it) }
+        val i = lista.indexOfFirst { it.mediaId == id }
+        return if (i < 0 || lista.size < 2) null else lista to i
+    }
+
+    private suspend fun montarFilhos(pai: String): List<MediaItem> {
         val radios = Radios.locais(ctx)
         return when {
             pai == RAIZ -> buildList {
@@ -202,7 +227,10 @@ internal class CatalogoCarro(private val ctx: Context) {
     private fun itemDoCanal(c: Channel): MediaItem? {
         if (c.sources.isEmpty()) return null
         fontes[CANAL + c.name] = c.sources
-        return tocavel(CANAL + c.name, c.name, Categorias.de(c), c.logo, MediaMetadata.MEDIA_TYPE_TV_CHANNEL, c.sources.first().url)
+        // No carro aparece o que passa agora (do guia), como na lista de canais.
+        val agora = Epg.nowNext(c.name)?.first?.title
+        val linha = if (agora.isNullOrBlank()) Categorias.de(c) else agora
+        return tocavel(CANAL + c.name, c.name, linha, c.logo, MediaMetadata.MEDIA_TYPE_TV_CHANNEL, c.sources.first().url)
     }
 
     private fun itemDaRadio(r: Radios.Radio) = tocavel(RADIO + r.url, r.nome,

@@ -13,7 +13,10 @@ import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.source.ForwardingTimeline
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
@@ -66,13 +69,33 @@ class RadioServico : MediaLibraryService() {
             val lista = catalogo.fontes[mediaItem.mediaId]
             if (lista.isNullOrEmpty()) return padrao.createMediaSource(mediaItem)
             val i = (tentativa[mediaItem.mediaId] ?: 0).coerceIn(0, lista.lastIndex)
-            return Playback.mediaSource(this@RadioServico, lista[i])
+            return ComOsDados(Playback.mediaSource(this@RadioServico, lista[i]), mediaItem)
+        }
+    }
+
+    /**
+     * A fonte montada pelo [Playback] carrega um MediaItem só com o endereço: sem
+     * isto o carro mostrava "Sem título" e o ícone genérico. Aqui o item com
+     * nome, programa e logo passa a ser o da fonte e o da linha do tempo.
+     */
+    private class ComOsDados(fonte: MediaSource, private val item: MediaItem) : WrappingMediaSource(fonte) {
+        override fun getMediaItem(): MediaItem = item
+        override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
+            refreshSourceInfo(object : ForwardingTimeline(newTimeline) {
+                override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window {
+                    super.getWindow(windowIndex, window, defaultPositionProjectionUs)
+                    window.mediaItem = item
+                    return window
+                }
+            })
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         catalogo = CatalogoCarro(this)
+        // O guia que já está no aparelho (sem baixar): o carro mostra o programa no ar.
+        escopo.launch { runCatching { br.com.saimo.tv.Epg.carregarCache(this@RadioServico) } }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(Fabrica())
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -93,7 +116,14 @@ class RadioServico : MediaLibraryService() {
                     player.setMediaItem(item, C.TIME_UNSET); player.prepare(); player.play()
                 }
             }
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { mediaItem?.let { tentativa[it.mediaId] = 0 } }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.let { tentativa[it.mediaId] = 0 }
+                // Fila de canais ou rádios dá a volta (o avançar do volante no último
+                // volta ao primeiro); filme e episódio não se repetem sozinhos.
+                val id = mediaItem?.mediaId.orEmpty()
+                val modo = if (id.startsWith("canal:") || id.startsWith("radio:")) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+                if (player.repeatMode != modo) player.repeatMode = modo
+            }
         })
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, CelularRadioActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -167,6 +197,13 @@ class RadioServico : MediaLibraryService() {
         override fun onSetMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
                                      startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             assincrono {
+                // Um canal ou rádio escolhido na lista do carro: a fila é a pasta
+                // dele, para o avançar/voltar do volante trocar de canal.
+                if (mediaItems.size == 1) {
+                    catalogo.fila(mediaItems[0].mediaId)?.let { (fila, i) ->
+                        return@assincrono MediaSession.MediaItemsWithStartPosition(fila, i, C.TIME_UNSET)
+                    }
+                }
                 val prontos = mutableListOf<MediaItem>()
                 for (item in mediaItems) catalogo.pronto(item)?.let { prontos += it }
                 if (prontos.isEmpty()) throw UnsupportedOperationException("nada para tocar")

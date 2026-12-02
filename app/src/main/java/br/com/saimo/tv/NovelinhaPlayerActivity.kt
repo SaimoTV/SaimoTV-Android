@@ -40,7 +40,9 @@ import kotlinx.coroutines.launch
  * Onde a pessoa parou fica guardado (episódio e segundo).
  */
 @UnstableApi
-class NovelinhaPlayerActivity : ComponentActivity() {
+class NovelinhaPlayerActivity : ComponentActivity(), Carro.PausaAoDirigir {
+
+    override fun pausarAoDirigir() { player?.pause() }
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(TamanhoDaTela.envolver(base))

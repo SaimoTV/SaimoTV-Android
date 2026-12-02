@@ -10,6 +10,18 @@
     <uses-feature android:name="android.software.leanback" android:required="false" tools:replace="android:required" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" tools:replace="android:required" />
 
+    <!--
+      Carros com Android embutido (Android Automotive OS): o app entra como app
+      de vídeo estacionado (appCategory="video"; com o carro andando o vídeo
+      pausa, ver Carro.kt). Nada disso é exigido: o mesmo pacote serve celular e
+      carro. Telas em retrato não podem exigir tela em pé (a do carro é deitada).
+    -->
+    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Som da TV no fone com a tela apagada; Android 17: falar com a TV na rede. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -18,7 +30,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <application>
+    <application android:appCategory="video">
+        <!-- No carro, barra do sistema com voltar e fechar (as telas do celular não têm um botão de sair em todas). -->
+        <meta-data android:name="android.software.car.display_compatibility" android:value="true" />
         <service android:name=".celular.SomDaTv" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".celular.PararSom" android:exported="false" />
         <!-- Downloads de filmes e episódios (BaixadorRapido): várias conexões, notificação de andamento. -->

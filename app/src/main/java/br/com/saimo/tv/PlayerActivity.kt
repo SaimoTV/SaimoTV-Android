@@ -75,7 +75,9 @@ import org.json.JSONArray
  * - avançar e voltar acelerando enquanto a seta fica apertada.
  */
 @UnstableApi
-class PlayerActivity : AppCompatActivity(), Connect.Listener {
+class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirigir {
+
+    override fun pausarAoDirigir() { player?.playWhenReady = false }
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(TamanhoDaTela.envolver(base))

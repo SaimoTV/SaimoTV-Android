@@ -60,6 +60,7 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
                 abertas += activity
+                Carro.aoCriar(activity)
             }
             override fun onActivityStarted(activity: android.app.Activity) {}
             override fun onActivityResumed(activity: android.app.Activity) {
@@ -70,6 +71,7 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
                 Connect.notificarMudancaDeEstado()
             }
             override fun onActivityPaused(activity: android.app.Activity) {
+                Carro.aoPausar(activity)
                 if (atividadeAtual === activity) {
                     atividadeAtual = null
                 }
