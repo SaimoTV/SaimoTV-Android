@@ -90,7 +90,8 @@ object MenuGlobal {
             Triple(Aba.EXTRAS, R.string.vod_extras, R.drawable.ic_more),
             Triple(Aba.APOIE, R.string.menu_apoie, R.drawable.ic_favorite),
             Triple(Aba.AJUSTES, R.string.menu_ajustes, R.drawable.ic_settings)
-        )
+        // Versão da Google Play: sem a aba Apoie (doação por fora da Play).
+        ).filter { !(BuildConfig.LOJA && it.first == Aba.APOIE) }
 
         for ((aba, texto, icone) in itens) {
             abas.addView(TextView(tela).apply {
@@ -402,10 +403,13 @@ abstract class TelaComMenu : AppCompatActivity() {
         vazio.findViewById<TextView>(R.id.vazioBotaoSaimo).apply {
             Icones.inicio(this, R.drawable.ic_settings)
             setOnClickListener { pedirEnderecos() }
+            // Versão da Google Play: a pessoa adiciona a própria lista; nada de endereços do Saimo nem addons.
+            if (BuildConfig.LOJA) visibility = View.GONE
         }
         vazio.findViewById<TextView>(R.id.vazioBotaoAddons)?.apply {
             Icones.inicio(this, R.drawable.ic_list)
             setOnClickListener { AddonsTela.abrir(this@TelaComMenu) }
+            if (BuildConfig.LOJA) visibility = View.GONE
         }
         raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         super.setContentView(raiz)

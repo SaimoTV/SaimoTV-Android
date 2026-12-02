@@ -81,9 +81,9 @@ internal object FiltroDoOnDemand {
             Painel.Item(a.getString(cat.rotulo), marcado = OnDemandFiltro.visivel(a, cat), fecha = false) {
                 OnDemandFiltro.definir(a, cat, !OnDemandFiltro.visivel(a, cat)); aoMudar(); oQueMostrar(a, aoMudar)
             }
-        } + Painel.Item(a.getString(R.string.celular_eventos_jogos), marcado = OnDemandFiltro.eventosVisiveis(a), fecha = false) {
+        } + (if (br.com.saimo.tv.BuildConfig.LOJA) emptyList() else listOf(Painel.Item(a.getString(R.string.celular_eventos_jogos), marcado = OnDemandFiltro.eventosVisiveis(a), fecha = false) {
             OnDemandFiltro.definirEventos(a, !OnDemandFiltro.eventosVisiveis(a)); aoMudar(); oQueMostrar(a, aoMudar)
-        }
+        }))
         Painel.mostrar(a, a.getString(R.string.celular_o_que_mostrar), itens, subtitulo = a.getString(R.string.celular_o_que_mostrar_dica))
     }
 

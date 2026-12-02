@@ -105,7 +105,7 @@
         </activity>
         <provider
             android:name=".BuscaDoSistema"
-            android:authorities="br.com.saimo.tv.busca"
+            android:authorities="${applicationId}.busca"
             android:exported="true" />
         <activity
             android:name=".MainActivity"

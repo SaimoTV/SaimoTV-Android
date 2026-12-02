@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versão da Google Play: textos sem endereços do Saimo, addons ou Debrid (escondidos nesta versão). -->
+<resources>
+    <string name="vazio_canais">Nenhum canal ainda. Adicione a sua lista M3U ou uma lista com usuário e senha.</string>
+    <string name="vazio_filmes">Nenhum filme ou série ainda. Adicione a sua lista M3U ou uma lista com usuário e senha em Ajustes &gt; Minhas listas.</string>
+    <string name="vazio_radios">Nenhuma rádio ainda. As rádios aparecem quando a sua lista tiver rádios.</string>
+    <string name="vazio_guia">Sem guia de programação. Ele aparece quando a sua lista traz o guia (EPG).</string>
+    <string name="vazio_inicio">Bem-vindo ao Saimo! O Saimo é um player: para começar, adicione a sua lista M3U ou uma lista com usuário e senha (Xtream).</string>
+    <string name="vazio_falhou">Não consegui carregar o conteúdo. Confira as suas listas em Ajustes.</string>
+</resources>

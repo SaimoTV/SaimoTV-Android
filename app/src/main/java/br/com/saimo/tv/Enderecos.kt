@@ -42,8 +42,10 @@ object Enderecos {
     fun iniciar(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Valor guardado vale (vazio = desativada); sem valor, não há endereço.
-        canais = normalizar(prefs.getString(CANAIS, "").orEmpty())
-        filmes = normalizar(prefs.getString(FILMES, "").orEmpty())
+        // Versão da Google Play: só as listas da própria pessoa, nunca os endereços do
+        // Saimo (nem os que chegam pela sincronia da conta ou do Connect).
+        canais = if (BuildConfig.LOJA) null else normalizar(prefs.getString(CANAIS, "").orEmpty())
+        filmes = if (BuildConfig.LOJA) null else normalizar(prefs.getString(FILMES, "").orEmpty())
         if (!prefs.getBoolean(MIGRADO, false)) {
             // Versões anteriores baixavam as listas de endereços fixos. Quem
             // atualiza começa vazio: favoritos, progresso e ajustes ficam.
@@ -62,6 +64,7 @@ object Enderecos {
 
     fun definir(context: Context, novoCanais: String?, novoFilmes: String?,
                 em: Long = System.currentTimeMillis()) {
+        if (BuildConfig.LOJA) return
         val mudouCanais = novoCanais != canais
         val mudouFilmes = novoFilmes != filmes
         canais = novoCanais

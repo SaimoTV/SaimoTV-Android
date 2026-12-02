@@ -83,6 +83,7 @@ class OfertaDeAtualizacao(
      * que o sistema não matou o app no caminho), retoma a atualização.
      */
     fun retomarSePendente() {
+        if (BuildConfig.LOJA) return
         if (!baixando && Atualizacao.temPendente(tela) && podeInstalar()) ofertar()
     }
 

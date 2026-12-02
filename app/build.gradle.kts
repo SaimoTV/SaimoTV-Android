@@ -47,6 +47,10 @@ android {
         // Build da loja (Google Play): sem Apoie, Addons/Debrid, atualização por APK nem os
         // endereços prontos do Saimo. Ligado pelo tipo de build `loja`.
         buildConfigField("boolean", "LOJA", "false")
+        // Autoridade da busca do sistema = id do app + ".busca" (o busca.xml não aceita
+        // ${applicationId}). Fixa, a versão da Play não instalava numa TV que já tinha o
+        // APK do site: dois apps com o mesmo provedor. Celular e loja: com.saimo.tv.busca.
+        resValue("string", "busca_autoridade", "br.com.saimo.tv.busca")
         versionCode = 30506
         versionName = "3.5.6"
     }
@@ -98,6 +102,7 @@ android {
         create("celular") {
             dimension = "aparelho"
             applicationId = "com.saimo.tv"
+            resValue("string", "busca_autoridade", "com.saimo.tv.busca")
             // A Proteção Automática da Google Play exige Android 7 (24) ou mais novo.
             minSdk = 24
             // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
@@ -123,6 +128,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             buildConfigField("boolean", "LOJA", "true")
+            resValue("string", "busca_autoridade", "com.saimo.tv.busca")
             // A Play só aceita o pacote assinado com a chave de upload.
             if (chavePlay.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("play")
         }
@@ -149,6 +155,8 @@ android {
         viewBinding = true
         // A atualização compara a versão instalada com a do release.
         buildConfig = true
+        // busca_autoridade (resValue) por variante.
+        resValues = true
     }
     // O parser do guia é Kotlin puro, então roda em teste de JVM contra os
     // feeds de verdade — sem isso a única forma de validá-lo seria no aparelho.
@@ -195,4 +203,20 @@ dependencies {
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+/**
+ * TV Box na Google Play: entra no mesmo cadastro do app de celular
+ * (com.saimo.tv), na faixa de Android TV. Só a variante tvLoja muda: o id do
+ * app e o código de versão com 1 na frente (1030506), que não colide com o do
+ * celular (30506) no mesmo cadastro. O APK do site continua br.com.saimo.tv.
+ */
+androidComponents {
+    onVariants(selector().withBuildType("loja").withFlavor("aparelho" to "tv")) { variante ->
+        variante.applicationId.set("com.saimo.tv")
+        variante.outputs.forEach { saida ->
+            val base = saida.versionCode.orNull ?: 0
+            saida.versionCode.set(1_000_000 + base)
+        }
+    }
 }

@@ -56,7 +56,7 @@ object BoasVindas {
             addView(texto("Entrar ou criar conta", 30f, negrito = true))
             addView(texto("Por que criar uma conta?", 18f, negrito = true).apply { setPadding(0, dp(10), 0, dp(4)) })
             for (t in listOf(
-                "• Perfis, favoritos, listas e addons guardados e em qualquer aparelho.",
+                if (BuildConfig.LOJA) "• Perfis, favoritos e listas guardados e em qualquer aparelho." else "• Perfis, favoritos, listas e addons guardados e em qualquer aparelho.",
                 "• Continue de onde parou no celular, na TV e no computador.",
                 "• Trocou de aparelho ou reinstalou? Nada se perde.",
             )) addView(texto(t, 15f, 0xFFA8B4C0.toInt()).apply { setPadding(0, dp(1), 0, dp(1)) })

@@ -51,7 +51,9 @@ object Atualizacao {
      * conta como manual também — ver [marcarPendente].
      */
     suspend fun procurar(context: Context, manual: Boolean = false): Versao? =
-        withContext(Dispatchers.IO) {
+        // Versão da Google Play: só se atualiza pela própria loja (a Play não
+        // aceita app que baixa e instala APK por fora).
+        if (BuildConfig.LOJA) null else withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences(ARQUIVO, Context.MODE_PRIVATE)
             val forcar = manual || prefs.getString(PENDENTE, null) != null
             prefs.edit().putLong(VISTO, System.currentTimeMillis()).apply()

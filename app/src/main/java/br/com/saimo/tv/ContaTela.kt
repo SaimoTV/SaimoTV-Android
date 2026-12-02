@@ -49,7 +49,7 @@ object ContaTela {
         val e = Conta.estado
         Painel.mostrar(activity, "Conta Saimo", listOf(
             Painel.Item(e.email ?: "Conta Saimo", e.erro ?: quando(e.sincronizadaEm)) {},
-            Painel.Item("Sincronizar agora", "Perfis, onde parou, favoritos, listas e addons") {
+            Painel.Item("Sincronizar agora", if (BuildConfig.LOJA) "Perfis, onde parou, favoritos e listas" else "Perfis, onde parou, favoritos, listas e addons") {
                 (activity as? LifecycleOwner)?.lifecycleScope?.launch(semDerrubar) {
                     Conta.sincronizar(forcar = true)
                     aoMudar()

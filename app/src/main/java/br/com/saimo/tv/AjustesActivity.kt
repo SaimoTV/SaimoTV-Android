@@ -198,9 +198,9 @@ class AjustesActivity : TelaComMenu() {
         Opcao(getString(cat.rotulo), { simNao(OnDemandFiltro.visivel(this, cat)) }) {
             OnDemandFiltro.definir(this, cat, !OnDemandFiltro.visivel(this, cat)); redesenhar()
         }
-    } + Opcao("Eventos (jogos ao vivo)", { simNao(OnDemandFiltro.eventosVisiveis(this)) }) {
+    } + (if (BuildConfig.LOJA) emptyList() else listOf(Opcao("Eventos (jogos ao vivo)", { simNao(OnDemandFiltro.eventosVisiveis(this)) }) {
         OnDemandFiltro.definirEventos(this, !OnDemandFiltro.eventosVisiveis(this)); redesenhar()
-    } + Opcao("Ligar todas", { "" }) {
+    })) + Opcao("Ligar todas", { "" }) {
         OnDemandFiltro.Cat.values().forEach { OnDemandFiltro.definir(this, it, true) }; OnDemandFiltro.definirEventos(this, true); redesenhar()
     }
 
@@ -226,7 +226,7 @@ class AjustesActivity : TelaComMenu() {
         Categoria("Aparência e acessibilidade", "Tamanho do texto, negrito, foco reforçado e brilho", ::aparencia),
         *(if (BuildConfig.LOJA) emptyArray() else arrayOf(Categoria("Addons e avisos", "Addons Stremio, Debrid e séries com episódio novo", ::conteudo))),
         Categoria(getString(R.string.ajustes_geral), "Perfis, abrir em, timer, celular e estatísticas", ::geral),
-        Categoria(getString(R.string.ajustes_sistema), "Atualização, recarregar e dados de uso", ::sistema),
+        Categoria(getString(R.string.ajustes_sistema), if (BuildConfig.LOJA) "Versão, recarregar e dados de uso" else "Atualização, recarregar e dados de uso", ::sistema),
         if (Kids.ativo()) null else Categoria("Controle parental", "Conteúdo adulto e senha", ::controleParental),
     )
 
@@ -350,7 +350,7 @@ class AjustesActivity : TelaComMenu() {
     )
 
     private fun sistema(): List<Linha> = listOf(
-        if (BuildConfig.LOJA) Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { } else Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { procurarVersao() },
+        if (BuildConfig.LOJA) Opcao("Versão", { "v${BuildConfig.VERSION_NAME} · atualiza pela Google Play" }) { } else Opcao(getString(R.string.ajustes_atualizar), { "v${BuildConfig.VERSION_NAME}" }) { procurarVersao() },
         Opcao(getString(R.string.ajustes_recarregar), { getString(R.string.ajustes_recarregar_dica) }) { recarregar() },
         Opcao(getString(R.string.ajustes_telemetria), { simNao(Preferencias.telemetria) }) {
             Preferencias.telemetria = !Preferencias.telemetria; redesenhar()

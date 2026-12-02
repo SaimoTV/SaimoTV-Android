@@ -902,10 +902,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         val dlg = AlertDialog.Builder(this, androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
             .setTitle("Provedor Debrid necessário")
             .setMessage(mensagem)
-            .setPositiveButton("Addons e Debrid") { _, _ ->
-                AddonsTela.abrir(this)
-            }
             .apply {
+                if (!BuildConfig.LOJA) setPositiveButton("Addons e Debrid") { _, _ -> AddonsTela.abrir(this@PlayerActivity) }
                 if (temOutra) {
                     setNegativeButton("Próxima fonte") { _, _ -> proximaFonte(inicio) }
                 } else {

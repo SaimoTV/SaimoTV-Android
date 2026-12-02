@@ -53,9 +53,10 @@ object AddonsStore {
     fun listar(): List<AddonInstalado> = synchronized(lock) { lista.toList() }
 
     // Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
-    fun ativos(): List<AddonInstalado> = if (Kids.ativo()) emptyList() else synchronized(lock) { lista.filter { it.habilitado } }
+    // Versão da Google Play: sem addons (os que chegam pela sincronia ficam guardados, mas não valem).
+    fun ativos(): List<AddonInstalado> = if (BuildConfig.LOJA || Kids.ativo()) emptyList() else synchronized(lock) { lista.filter { it.habilitado } }
 
-    fun temAtivo(): Boolean = synchronized(lock) { lista.any { it.habilitado } }
+    fun temAtivo(): Boolean = !BuildConfig.LOJA && synchronized(lock) { lista.any { it.habilitado } }
 
     fun temStreamAtivo(): Boolean = ativos().any { addon ->
         addon.manifesto.resources.any { it.nome.equals("stream", ignoreCase = true) }

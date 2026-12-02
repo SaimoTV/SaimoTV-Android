@@ -602,6 +602,25 @@ Ainda manual antes de enviar: assinar com a chave de upload (`chaves/saimo-cell-
 privacidade (URL), formulário de Segurança dos dados (a conta Saimo guarda e-mail e progresso cifrados),
 classificação de conteúdo, e a descrição da loja sem prometer canais, filmes ou séries prontos.
 
+## Build da loja (Google Play) — TV Box (branch `loja-tvbox`)
+
+`./gradlew bundleTvLoja` gera o AAB da TV para o **mesmo cadastro** do celular na Play
+(`com.saimo.tv`), na faixa de Android TV: id `com.saimo.tv` e código de versão `1` + o do celular
+(1030506 para a 3.5.6), para não colidir com o AAB do celular. O APK do site continua `br.com.saimo.tv`
+e os dois convivem na mesma TV (a autoridade da busca do sistema agora é `<id do app>.busca`; fixa em
+`br.com.saimo.tv.busca`, a versão da Play não instalava numa TV que já tinha o APK do site).
+
+O que a versão da loja tira (TV e celular, tudo por `BuildConfig.LOJA`):
+- atualização por APK (`Atualizacao.procurar` devolve nulo) e a permissão de instalar pacotes;
+- aba **Apoie**, **Addons/Debrid** (inclusive os que chegam pela sincronia: `AddonsStore.ativos()` vazio),
+  **endereços do Saimo** (`Enderecos` sempre nulo, nem pela sincronia) e **Eventos** (escudos e jogos de
+  terceiros);
+- textos que citam essas coisas (`src/loja/res/values/strings.xml`, boas-vindas, Ajustes, Conta).
+
+Checado no AAB: `android.software.leanback` obrigatório, toque não obrigatório, banner 320x180,
+`LEANBACK_LAUNCHER`, telas em paisagem, sem `REQUEST_INSTALL_PACKAGES`, binários 16 KB.
+Testado no emulador `SaimoTV` (Google TV): entrar sem login, adicionar lista M3U, Ao vivo, player.
+
 ## 3.5.0 (em preparo, sem release)
 
 - **Brilho** nas opções do canal ao vivo (segurar o OK), no player de filmes e séries e no player do

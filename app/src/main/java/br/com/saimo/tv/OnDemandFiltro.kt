@@ -30,7 +30,8 @@ object OnDemandFiltro {
      * Eventos (os jogos): também dá para esconder. Desligado, some da aba TV, do
      * Mais, da busca do carro e da lista do Android Auto. Vale por perfil.
      */
-    fun eventosVisiveis(context: Context): Boolean = prefs(context).getBoolean("eventos", true)
+    // Versão da Google Play: sem Eventos (escudos e jogos de terceiros).
+    fun eventosVisiveis(context: Context): Boolean = !BuildConfig.LOJA && prefs(context).getBoolean("eventos", true)
 
     fun definirEventos(context: Context, ligado: Boolean) {
         prefs(context).edit().putBoolean("eventos", ligado).apply()
