@@ -127,7 +127,7 @@ largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
   Android Auto só lista por padrão apps instalados pela Play Store: instalando o APK por fora, ligue
   "Fontes desconhecidas" nas opções de desenvolvedor do Android Auto.
 - **Android Automotive (carros com Android embutido)**: o mesmo pacote entra como app de vídeo
-  estacionado (`android:appCategory="video"`, `android.hardware.type.automotive` não exigido, telas
+  estacionado (`android:appCategory="video"`, telas
   sem exigir tela em pé, barra de voltar do sistema com `display_compatibility`). Parado, abre e toca
   vídeo como no celular, deitado; quando o carro anda o sistema cobre a tela e o vídeo pausa (`Carro.kt`
   pausa no onPause; os players também pausam no onStop) e volta ao estacionar. O Media Center do carro

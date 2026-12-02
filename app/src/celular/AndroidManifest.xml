@@ -16,7 +16,9 @@
       pausa, ver Carro.kt). Nada disso é exigido: o mesmo pacote serve celular e
       carro. Telas em retrato não podem exigir tela em pé (a do carro é deitada).
     -->
-    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+    <!-- Sem android.hardware.type.automotive: a Play não aceita ele junto do
+         Android Auto (com.google.android.gms.car.application) no mesmo pacote.
+         O carro com Android embutido precisaria de um pacote na faixa Automotive. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
