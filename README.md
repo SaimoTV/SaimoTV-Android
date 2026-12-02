@@ -130,7 +130,9 @@ largura da tela. `Rotas` leva "abrir ficha", "assistir canal", "tocar rádio" e
 
 - **Conta** (`CelularContaActivity`): entrar, criar conta, esqueci a senha (código
   no e-mail), trocar a senha, sincronizar, entrar numa TV (código ou o QR dela, que
-  abre o app por `saimo://conectar` ou `saimo-tv.com.br/conectar`), sair e apagar.
+  abre o app por `saimo://conectar` ou `saimo-tv.com.br/conectar`), sair e apagar. O link do site é verificado
+  (`autoVerify`): o site serve `/.well-known/assetlinks.json` com as chaves do APK
+  do site, de upload e de assinatura da Play.
 - **Rádios** (`CelularRadioActivity`, `RadioServico`): tocam com a tela apagada,
   com controles na notificação, na tela de bloqueio e no fone; anterior/próxima.
 - **Android Auto**: teste no emulador `./gradlew connectedCelularDebugAndroidTest`
