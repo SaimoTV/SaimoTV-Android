@@ -76,6 +76,29 @@ object Enderecos {
         Connect.avisarMudancaLocal(context, 1000)
     }
 
+    // Desativar sem apagar: o endereço fica guardado e volta com um toque.
+    private const val PAUSA_CANAIS = "linkCanaisPausado"
+    private const val PAUSA_FILMES = "linkFilmesPausado"
+
+    fun pausado(context: Context, canais: Boolean): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(if (canais) PAUSA_CANAIS else PAUSA_FILMES, null)?.takeIf { it.isNotBlank() }
+
+    /** Liga ou desliga a lista de canais (ou a de filmes) do Saimo sem esquecer o endereço. */
+    fun alternarPausa(context: Context, canais: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val chave = if (canais) PAUSA_CANAIS else PAUSA_FILMES
+        val guardado = pausado(context, canais)
+        if (guardado != null) {
+            prefs.edit().remove(chave).apply()
+            if (canais) definir(context, guardado, filmes) else definir(context, this.canais, guardado)
+        } else {
+            val atual = (if (canais) this.canais else filmes) ?: return
+            prefs.edit().putString(chave, atual).apply()
+            if (canais) definir(context, null, filmes) else definir(context, this.canais, null)
+        }
+    }
+
     /** Catálogo, restritos, rádios, guia e o que foi montado em cima deles. */
     fun apagarDadosDeCanais(context: Context) {
         for (nome in listOf("catalogo.txt", "canais.txt", "restritos.txt", "radios.txt", "guia.txt")) {

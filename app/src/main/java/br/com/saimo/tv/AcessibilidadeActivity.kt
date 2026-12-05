@@ -38,8 +38,20 @@ class AcessibilidadeActivity : TelaComMenu() {
         opcoes = findViewById(R.id.acessOpcoes)
         previa = findViewById(R.id.acessPrevia)
 
-        linha("Tamanho do texto", { TamanhoDaTela.nomes[rascunho.nivel] + if (BuildConfig.FLAVOR == "celular") "  ·  toque para trocar" else "  ·  OK troca" }) {
+        linha("Tamanho", { "◀ " + TamanhoDaTela.nomes[rascunho.nivel] + " ▶" + if (BuildConfig.FLAVOR == "celular") "  ·  toque para trocar" else "  ·  ◀ ▶ diminui ou aumenta" }) {
             rascunho = rascunho.copy(nivel = (rascunho.nivel + 1) % TamanhoDaTela.escalas.size)
+        }
+        // No controle: esquerda diminui, direita aumenta (sem dar a volta).
+        linhas.last().first.setOnKeyListener { _, codigo, ev ->
+            if (ev.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            val passo = when (codigo) {
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                else -> return@setOnKeyListener false
+            }
+            rascunho = rascunho.copy(nivel = (rascunho.nivel + passo).coerceIn(0, TamanhoDaTela.escalas.lastIndex))
+            atualizar()
+            true
         }
         if (TamanhoDaTela.negritoDisponivel) {
             linha("Texto em negrito", { simNao(rascunho.negrito) + "  ·  letras mais grossas" }) {
@@ -79,10 +91,13 @@ class AcessibilidadeActivity : TelaComMenu() {
     /** O exemplo à direita, desenhado com o rascunho (relativo ao que a tela já usa). */
     private fun montarPrevia() {
         previa.removeAllViews()
-        val d = resources.displayMetrics.density
+        // Abaixo do Normal os cartões e espaços também encolhem: a prévia acompanha.
+        fun fatorTela(n: Int) = TamanhoDaTela.escalas[n].coerceAtMost(1f)
+        val d = resources.displayMetrics.density / fatorTela(aplicado.nivel) * fatorTela(rascunho.nivel)
         // A tela já está na escala aplicada: a prévia compensa para mostrar a do rascunho.
         // Escala do sistema (a tela já vem multiplicada pela aplicada) vezes a do rascunho.
-        val k = resources.configuration.fontScale / TamanhoDaTela.escalas[aplicado.nivel] * TamanhoDaTela.escalas[rascunho.nivel]
+        val k = resources.configuration.fontScale / TamanhoDaTela.escalas[aplicado.nivel] * TamanhoDaTela.escalas[rascunho.nivel] *
+            (resources.displayMetrics.density / d).let { 1f / it }
         val peso = if (rascunho.negrito) Typeface.BOLD else Typeface.NORMAL
         fun texto(t: String, sp: Float, cor: Int, negritoSempre: Boolean = false) = TextView(this).apply {
             text = t

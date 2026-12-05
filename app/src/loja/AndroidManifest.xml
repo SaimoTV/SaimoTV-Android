@@ -3,4 +3,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <!-- Sem vídeo no Android Auto na loja: o serviço e as permissões dele saem. -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" tools:node="remove" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" tools:node="remove" />
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" tools:node="remove" />
+    <application>
+        <service android:name="br.com.saimo.tv.celular.CarroVideoServico" tools:node="remove" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
+    </application>
 </manifest>

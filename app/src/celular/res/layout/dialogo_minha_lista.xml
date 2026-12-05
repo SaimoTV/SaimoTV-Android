@@ -173,6 +173,11 @@
                 android:text="@string/ml_adicionar" />
 
             <TextView
+                android:id="@+id/mlArquivo"
+                style="@style/BotaoListas"
+                android:text="Arquivo .m3u" />
+
+            <TextView
                 android:id="@+id/mlFechar"
                 style="@style/BotaoListas"
                 android:text="@string/listas_cancelar" />

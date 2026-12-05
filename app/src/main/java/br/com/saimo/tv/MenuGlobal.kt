@@ -38,7 +38,7 @@ object MenuGlobal {
     fun criar(tela: Activity, atual: Aba, aoFocar: (() -> Unit)? = null, aoInicio: (() -> Unit)? = null): View {
         val d = tela.resources.displayMetrics.density
         // Acessibilidade: o menu cresce junto com o texto (até 1,45x) e, ampliado, as abas ficam só com texto para sobrar espaço.
-        val k = TamanhoDaTela.escalas[TamanhoDaTela.nivel(tela)]
+        val k = TamanhoDaTela.escalas[TamanhoDaTela.nivel(tela)].coerceAtLeast(1f)
         val ampliado = k > 1f
         val barra = LinearLayout(tela).apply {
             orientation = LinearLayout.HORIZONTAL

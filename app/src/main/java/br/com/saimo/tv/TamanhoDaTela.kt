@@ -28,25 +28,40 @@ import android.widget.FrameLayout
 object TamanhoDaTela {
 
     private const val ARQUIVO = "ajustes"
-    private const val CHAVE = "tamanho_texto"
+    private const val CHAVE_ANTIGA = "tamanho_texto"
+    /** Desde a 3.5.7 a lista começa nos tamanhos menores; "Normal" é o índice [NORMAL]. */
+    private const val CHAVE = "tamanho_v2"
     private const val CHAVE_NEGRITO = "acess_negrito"
     private const val CHAVE_FOCO = "acess_foco_forte"
 
-    /** Normal, Grande, Muito grande, Enorme. */
-    val escalas = floatArrayOf(1f, 1.15f, 1.3f, 1.45f)
-    val nomes = listOf("Normal", "Grande", "Muito grande", "Enorme")
+    /**
+     * Do menor ao maior. Abaixo do Normal a tela inteira encolhe (letras, cartões,
+     * espaços: cabe mais coisa); acima, só o texto cresce.
+     */
+    val escalas = floatArrayOf(0.6f, 0.7f, 0.8f, 0.9f, 1f, 1.15f, 1.3f, 1.45f)
+    val nomes = listOf("Mínimo", "Muito pequeno", "Pequeno", "Um pouco menor", "Normal", "Grande", "Muito grande", "Enorme")
+    const val NORMAL = 4
 
     /** Negrito para todo o app só existe do Android 12 em diante. */
     val negritoDisponivel get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     data class Escolha(val nivel: Int, val negrito: Boolean, val focoForte: Boolean)
 
-    val padrao = Escolha(0, negrito = false, focoForte = false)
+    val padrao = Escolha(NORMAL, negrito = false, focoForte = false)
 
     private fun prefs(c: Context) = c.getSharedPreferences(ARQUIVO, Context.MODE_PRIVATE)
 
+    private fun nivelSalvo(c: Context): Int {
+        val p = prefs(c)
+        if (p.contains(CHAVE)) return p.getInt(CHAVE, NORMAL)
+        // Antes da 3.5.7: 0 = Normal … 3 = Enorme.
+        val novo = (p.getInt(CHAVE_ANTIGA, 0) + NORMAL).coerceIn(0, escalas.lastIndex)
+        p.edit().putInt(CHAVE, novo).apply()
+        return novo
+    }
+
     fun atual(c: Context) = Escolha(
-        prefs(c).getInt(CHAVE, 0).coerceIn(0, escalas.lastIndex),
+        nivelSalvo(c).coerceIn(0, escalas.lastIndex),
         prefs(c).getBoolean(CHAVE_NEGRITO, false),
         prefs(c).getBoolean(CHAVE_FOCO, false),
     )
@@ -64,9 +79,12 @@ object TamanhoDaTela {
     fun envolver(base: Context): Context {
         val e = atual(base)
         val negrito = e.negrito && negritoDisponivel
-        if (e.nivel == 0 && !negrito) return base
+        if (e.nivel == NORMAL && !negrito) return base
         val config = Configuration(base.resources.configuration)
-        config.fontScale = config.fontScale * escalas[e.nivel]
+        val escala = escalas[e.nivel]
+        config.fontScale = config.fontScale * escala
+        // Menor que o normal: a densidade também cai, e tudo (não só o texto) encolhe.
+        if (escala < 1f) config.densityDpi = (config.densityDpi * escala).toInt().coerceAtLeast(120)
         if (negrito && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) config.fontWeightAdjustment = 300
         return base.createConfigurationContext(config)
     }

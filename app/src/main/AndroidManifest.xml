@@ -55,6 +55,11 @@
 
         <!-- A abertura: TV ao vivo ou filmes e séries. É ela que o sistema
              abre; os canais deixaram de ser a primeira tela. -->
+        <!-- Seletor de arquivo .m3u da tela vazia: sem tela própria. -->
+        <activity
+            android:name=".EscolherArquivoActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".EscolhaActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"

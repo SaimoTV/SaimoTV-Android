@@ -186,6 +186,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
     // Chromecast só no app de celular (o TV Box é a própria TV).
     "celularImplementation"("com.google.android.gms:play-services-cast-framework:22.3.1")
+    // Vídeo no Android Auto (só no APK do site; a build da loja tira o serviço).
+    "celularImplementation"("androidx.car.app:app:1.4.0")
     testImplementation("junit:junit:4.13.2")
     // Teste do catálogo do carro (Android Auto) no emulador: connectedCelularDebugAndroidTest.
     androidTestImplementation("androidx.test:runner:1.6.2")

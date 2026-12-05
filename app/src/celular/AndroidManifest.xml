@@ -26,6 +26,10 @@
 
     <!-- Som da TV no fone com a tela apagada; Android 17: falar com a TV na rede. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Vídeo no Android Auto: superfície de desenho e modelos de navegação; velocidade para pausar andando. -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -126,6 +130,19 @@
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- Android Automotive OS (carros com Android embutido): o mesmo arquivo, outro nome. -->
         <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc" />
+
+        <!-- Vídeo no Android Auto (APK do site, como os apps do AAAD): tela de
+             navegação do Car App Library com o vídeo desenhado nela. A build da
+             loja remove este serviço (src/loja/AndroidManifest.xml). -->
+        <service
+            android:name=".celular.CarroVideoServico"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
 
         <!-- Rádios: som em segundo plano com a sessão de mídia (notificação, tela de bloqueio, fone). -->
         <service

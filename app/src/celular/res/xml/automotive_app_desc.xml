@@ -2,4 +2,6 @@
 <!-- Android Auto: o Saimo aparece no carro como app de áudio (rádios e o som dos canais favoritos). -->
 <automotiveApp>
     <uses name="media" />
+    <!-- Vídeo no carro (APK do site): o Car App Library. A loja usa o arquivo de src/loja. -->
+    <uses name="template" />
 </automotiveApp>

@@ -1082,6 +1082,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            modoDeCorDoVideo(tracks)
             if (selecionarLegendaExt) {
                 // A faixa da legenda escolhida só existe depois de o player
                 // preparar; é aqui que ela é ligada.
@@ -1725,6 +1726,25 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                 externas = legendasExt, escolhida = legendaExt, atraso = legendaAtraso,
                 aoEscolherExterna = ::escolherLegendaExterna, aoAjustarAtraso = ::ajustarAtrasoDaLegenda)
         }
+    }
+
+    /**
+     * Vídeo HDR (os 4K costumam ser HDR10/HLG): a janela entra em modo HDR quando a
+     * tela aceita, senão o sistema mostrava o HDR "achatado", mais escuro. Volta ao
+     * normal com vídeo comum.
+     */
+    private fun modoDeCorDoVideo(tracks: Tracks) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
+        val hdr = tracks.groups.any { g ->
+            g.type == C.TRACK_TYPE_VIDEO && g.isSelected && (0 until g.length).any { i ->
+                g.isTrackSelected(i) && g.getTrackFormat(i).colorInfo?.colorTransfer.let {
+                    it == C.COLOR_TRANSFER_ST2084 || it == C.COLOR_TRANSFER_HLG
+                }
+            }
+        }
+        val telaHdr = runCatching { display?.isHdr == true || windowManager.defaultDisplay.isHdr }.getOrDefault(false)
+        val modo = if (hdr && telaHdr) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        if (window.colorMode != modo) window.colorMode = modo
     }
 
     private fun painelQualidade() { player?.let { Faixas.qualidade(this, it) } }

@@ -45,6 +45,25 @@ object MinhasListasTela {
                 ListasDialogo.mostrar(activity) { reabrir(activity, escolherArquivo, aoMudar) }
             }
         }
+        // As listas de canais e de filmes do Saimo: desativar sem perder o endereço.
+        if (!BuildConfig.LOJA) {
+            for (canais in listOf(true, false)) {
+                val ativo = if (canais) Enderecos.canais else Enderecos.filmes
+                val pausado = Enderecos.pausado(activity, canais)
+                if (ativo == null && pausado == null) continue
+                val nome = if (canais) "Lista de canais do Saimo" else "Lista de filmes e séries do Saimo"
+                itens += Painel.Item(nome, if (pausado != null) "Desativada · toque para ativar" else "Ativa · toque para desativar (o endereço fica guardado)",
+                    icone = R.drawable.ic_check) {
+                    Enderecos.alternarPausa(activity.applicationContext, canais)
+                    val dono = activity as? LifecycleOwner
+                    if (dono == null) { reabrir(activity, escolherArquivo, aoMudar); return@Item }
+                    dono.lifecycleScope.launch(semDerrubar) {
+                        Listas.recarregar(activity.applicationContext)
+                        if (!activity.isFinishing && !activity.isDestroyed) reabrir(activity, escolherArquivo, aoMudar)
+                    }
+                }
+            }
+        }
         for (l in MinhasListas.todas()) {
             itens += Painel.Item(l.nome, detalheDe(l), icone = R.drawable.ic_list) { abrirLista(activity, l, escolherArquivo, aoMudar) }
         }
@@ -229,6 +248,16 @@ object MinhasListasTela {
             }
         }
         fechar.setOnClickListener { dialogo.dismiss() }
+        // Arquivo guardado no aparelho (como nos outros apps): sem passar pelos Ajustes.
+        vista.findViewById<TextView>(R.id.mlArquivo).setOnClickListener {
+            dialogo.dismiss()
+            if (voltarAoPainel) {
+                escolherArquivo(null)
+            } else {
+                EscolherArquivoActivity.aoTerminar = { activity.runOnUiThread(aoMudar) }
+                activity.startActivity(android.content.Intent(activity, EscolherArquivoActivity::class.java))
+            }
+        }
 
         dialogo.setContentView(vista, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

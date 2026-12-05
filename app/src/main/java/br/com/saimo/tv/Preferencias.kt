@@ -85,7 +85,13 @@ object Preferencias {
 
     /** Zero Delay: "off" (padrão), "equilibrado" (baixo atraso inteligente) ou "agressivo" (ultra tempo real). */
     var zeroDelay: String
-        get() = prefs.getString("zeroDelay", "off") ?: "off"
+        get() {
+            // 3.5.7: vem desligado; quem estava com ele ligado volta ao desligado uma vez.
+            if (!prefs.getBoolean("zeroDelayOffV1", false)) {
+                prefs.edit().putBoolean("zeroDelayOffV1", true).putString("zeroDelay", "off").apply()
+            }
+            return prefs.getString("zeroDelay", "off") ?: "off"
+        }
         set(valor) = prefs.edit().putString("zeroDelay", valor).apply()
 
     /** Super Resolução (Upscaling): "off" (padrão), "hd" (HD -> Full HD) ou "4k" (Full HD -> 4K). */
