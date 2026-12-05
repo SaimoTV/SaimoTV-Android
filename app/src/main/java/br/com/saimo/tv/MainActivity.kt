@@ -866,9 +866,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_GUIDE -> {
                 when {
                     !listOpen -> { openGuide(); true }
-                    // Na lista, a direita abre as fontes do canal em foco.
+                    // Na lista, a direita fecha a lista e volta ao canal em tela cheia
+                    // (as fontes ficam no OK longo / menu do canal).
                     keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && channels.hasFocus() -> {
-                        escolherFonte(listaFoco); true
+                        closeList(); true
                     }
                     else -> super.onKeyDown(keyCode, event)
                 }
