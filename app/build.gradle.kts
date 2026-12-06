@@ -47,8 +47,8 @@ android {
         // Build da loja (Google Play): sem Apoie, Addons/Debrid, atualização por APK nem os
         // endereços prontos do Saimo. Ligado pelo tipo de build `loja`.
         buildConfigField("boolean", "LOJA", "false")
-        versionCode = 30506
-        versionName = "3.5.6"
+        versionCode = 30507
+        versionName = "3.5.7"
     }
 
     signingConfigs {
@@ -101,8 +101,8 @@ android {
             // A Proteção Automática da Google Play exige Android 7 (24) ou mais novo.
             minSdk = 24
             // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
-            versionCode = 30506
-            versionName = "3.5.6"
+            versionCode = 30507
+            versionName = "3.5.7"
             if (chaveCelular.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("celular")
         }
     }
