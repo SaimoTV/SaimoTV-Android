@@ -82,6 +82,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        br.com.saimo.tv.CorDoVideo.preparar(window)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         canais = CanaisNoAr.lista
         if (canais.isEmpty()) { finish(); return }
@@ -474,7 +475,6 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         }
         @Suppress("DEPRECATION")
         val telaHdr = runCatching { windowManager.defaultDisplay.isHdr }.getOrDefault(false)
-        val modo = if (hdr && telaHdr) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
-        if (window.colorMode != modo) window.colorMode = modo
+        br.com.saimo.tv.CorDoVideo.aplicar(window, hdr, telaHdr)
     }
 }

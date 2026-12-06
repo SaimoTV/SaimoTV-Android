@@ -22,7 +22,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * - Ativa fallback automático de decodificadores de hardware para software se a fonte falhar.
  * - Acopla o [NormalizadorAudioProcessor] diretamente ao AudioSink para nivelar o volume
  *   de canais baixos (ex: Cartoon) e altos (ex: Warner) em tempo real.
- * - Vídeo HDR (HDR10/HLG, comum no 4K) numa tela que não é HDR: pede ao decodificador para
+ * - Vídeo HDR (HDR10/HLG, comum no 4K) numa tela que não é HDR, e sempre no celular: pede ao decodificador para
  *   converter para SDR (Android 13+). Sem isso o celular mostra a imagem escura e lavada.
  */
 @UnstableApi
@@ -59,7 +59,9 @@ class SaimoRenderersFactory(context: Context) : DefaultRenderersFactory(context)
             context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
             eventHandler, eventListener, allowedVideoJoiningTimeMs, out
         )
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || telaHdr(context)) return
+        // Celular: sempre SDR (tela HDR de celular escurecia e mudava de cor). TV Box: só em tela comum.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (!CorDoVideo.soSdr && telaHdr(context)) return
         val i = (antes until out.size).firstOrNull { out[it] is MediaCodecVideoRenderer } ?: return
         out[i] = VideoHdrParaSdr(
             context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,

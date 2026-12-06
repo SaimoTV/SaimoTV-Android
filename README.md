@@ -588,6 +588,10 @@ Remoções (3.3.3): o que sai do Continuar assistindo, dos favoritos e das Minha
 
 Filmes e séries só têm as fontes que vêm das listas colocadas pela pessoa (como no Mac). `Resolvedor404.fontes` não busca mais nada por conta própria e devolve vazio: antes consultava FenixFlix, Magnetflix, FrostStream, Hollymovies, a cadeia RedeFlix e uma Nixplay fixa pelo número do TMDB (chegou a mostrar 15 fontes, uma delas um filme adulto no lugar do título). Novelinhas não mudam.
 
+## 3.5.7 — vídeo 4K/HDR no celular
+
+O celular fica sempre em SDR (`CorDoVideo`): tela HDR de celular ligava o modo HDR da janela e o sistema escurecia o resto da tela e mudava as cores a cada troca de faixa. O decodificador converte HDR para SDR em qualquer tela (`SaimoRenderersFactory`, Android 13+) e, no Android 15+, a janela pede folga HDR 1.0 (`setDesiredHdrHeadroom`), então mesmo o decodificador que ignora a conversão sai em SDR pelo sistema. O TV Box continua em modo HDR quando a TV aceita. O APK do celular foi trocado no release v3.5.7 (mesma versão).
+
 ## Licença
 
 Código aberto sob a licença MIT (arquivo `LICENSE`). Bibliotecas de terceiros seguem as licenças delas.

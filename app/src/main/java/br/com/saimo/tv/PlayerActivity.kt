@@ -231,6 +231,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CorDoVideo.preparar(window)
         alvo = Alvo.de(intent) ?: run { finish(); return }
         setContentView(R.layout.activity_player)
         esconderBarras()
@@ -1743,8 +1744,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             }
         }
         val telaHdr = runCatching { display?.isHdr == true || windowManager.defaultDisplay.isHdr }.getOrDefault(false)
-        val modo = if (hdr && telaHdr) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
-        if (window.colorMode != modo) window.colorMode = modo
+        CorDoVideo.aplicar(window, hdr, telaHdr)
     }
 
     private fun painelQualidade() { player?.let { Faixas.qualidade(this, it) } }
