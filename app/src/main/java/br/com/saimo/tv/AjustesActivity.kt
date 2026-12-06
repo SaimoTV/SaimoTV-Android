@@ -113,7 +113,7 @@ class AjustesActivity : TelaComMenu() {
         })
         // No perfil Kids os Ajustes pedem o código: a criança não mexe nas listas nem nos ajustes.
         val perfil = Perfis.ativo()
-        if (savedInstanceState == null && Perfis.pedeCodigo(perfil)) {
+        if (savedInstanceState == null && perfil.kids && Perfis.pedeCodigo(perfil)) {
             lista.visibility = android.view.View.INVISIBLE
             CaixaDeCodigo.pedir(this, "Código do perfil ${perfil.nome}", "Os Ajustes ficam trancados no perfil Kids. Digite o código para abrir.",
                 listOf("Código"), { v ->

@@ -73,7 +73,7 @@ object CaixaDeCodigo {
         dialogo.show()
     }
 
-    /** Pede o código do perfil Kids [p] e, certo, roda [ok]. Perfil comum: roda direto. */
+    /** Pede o PIN do perfil [p] e, certo, roda [ok]. Sem PIN: roda direto. */
     fun doPerfil(tela: Activity, p: Perfis.Perfil, motivo: String, ok: () -> Unit) {
         if (!Perfis.pedeCodigo(p)) { ok(); return }
         pedir(tela, "Código do perfil ${p.nome}", motivo, listOf("Código"), { v ->

@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * Perfil Kids: o que aparece. Contrato em SaimoPlayer/docs/perfis.md.
  *
- * Filmes e séries só com classificação indicativa conhecida de Livre a 12 anos
+ * Filmes e séries só com classificação indicativa conhecida de Livre até a faixa do perfil (`idadeMax`, padrão 12)
  * (detalhes.txt, via [InfoDosTitulos]); sem classificação, escondido. O filtro
  * mora na leitura do acervo ([Vod], [Destaques]), então grades, fileiras, busca
  * e fichas já recebem a lista limpa. Conteúdo adulto nunca destranca no Kids
@@ -13,13 +13,14 @@ import android.content.Context
  */
 object Kids {
 
-    const val IDADE_MAXIMA = 12
+    /** Faixa etária do Kids ativo (Livre conta como 0). */
+    fun idadeMaxima(): Int = runCatching { Perfis.ativo().idadeMax }.getOrDefault(Perfis.IDADE_PADRAO)
 
     fun ativo(): Boolean = Perfis.kidsAtivo()
 
     fun liberado(titulo: String, serie: Boolean): Boolean {
         val info = InfoDosTitulos.de(titulo, serie) ?: return false
-        return info.idade in 0..IDADE_MAXIMA
+        return info.idade in 0..idadeMaxima()
     }
 
     /** Fora do Kids devolve como veio; no Kids, só o liberado. */

@@ -105,7 +105,10 @@ object SincroniaConnect {
             val (pr, ft, fc) = if (p.id == Perfis.PRINCIPAL) Triple(progresso, favTitulos, favCanais) else dadosDoPerfil(context, p.id)
             perfis.put(JSONObject().put("id", p.id).put("nome", p.nome).put("avatar", p.avatar).put("em", p.em)
                 .put("progresso", pr).put("favTitulos", ft).put("favCanais", fc)
-                .apply { if (p.kids) { put("kids", true); put("codigo", p.codigo) } }
+                .apply {
+                    if (p.codigo.isNotBlank()) put("codigo", p.codigo)
+                    if (p.kids) { put("kids", true); put("idadeMax", p.idadeMax) }
+                }
                 .also { Remocoes.anexar(it, Remocoes.ler(context, p.id)) })
         }
         val removidos = JSONArray()
@@ -228,7 +231,7 @@ object SincroniaConnect {
                 val o = lista.optJSONObject(i) ?: continue
                 val id = o.optString("id").takeIf { it.isNotBlank() } ?: continue
                 remotos += Perfis.Perfil(id, o.optString("nome"), o.optString("avatar"), o.optLong("em"),
-                    o.optBoolean("kids"), o.optString("codigo")) to o
+                    o.optBoolean("kids"), o.optString("codigo"), Perfis.idadeValida(o.optInt("idadeMax", Perfis.IDADE_PADRAO))) to o
             }
             val remocoes = mutableListOf<Perfis.Remocao>()
             json.optJSONArray("perfisRemovidos")?.let { r ->

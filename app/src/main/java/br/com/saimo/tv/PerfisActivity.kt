@@ -47,8 +47,16 @@ class PerfisActivity : AppCompatActivity() {
     /** Código do Kids ativo já digitado nesta tela (gerenciar e editar). */
     private var destrancado = false
     private var kids = false
+    private var idadeMax = Perfis.IDADE_PADRAO
+    /** Editando perfil com PIN: tirar o PIN ao salvar. */
+    private var tirarPin = false
 
-    /** Roda [ok] direto, ou depois do código do perfil Kids [p]. */
+    /** Roda [ok] direto, ou depois do PIN do perfil [p] (só se for Kids: sair do Kids, criar e gerenciar). */
+    private fun comCodigoKids(p: Perfis.Perfil, motivo: String, ok: () -> Unit) {
+        if (p.kids) comCodigo(p, motivo, ok) else ok()
+    }
+
+    /** Roda [ok] direto, ou depois do PIN do perfil [p]. */
     private fun comCodigo(p: Perfis.Perfil, motivo: String, ok: () -> Unit) {
         if (destrancado && p.id == Perfis.idAtivo()) { ok(); return }
         CaixaDeCodigo.doPerfil(this, p, motivo) { if (p.id == Perfis.idAtivo()) destrancado = true; ok() }
@@ -143,8 +151,10 @@ class PerfisActivity : AppCompatActivity() {
         var foco: View? = null
         for (p in perfis) {
             val item = tile(p.nome, p.id == atual, avatarView(p.nome, p.avatar, 96, escuro = gerenciar), gerenciar, p.kids) {
-                if (gerenciar) comCodigo(p, "Para editar o perfil ${p.nome}, digite o código dele.") { editar(p) }
-                else if (p.id != atual) comCodigo(Perfis.ativo(), "Para sair do perfil ${Perfis.ativo().nome}, digite o código.") { escolher(p) }
+                if (gerenciar) comCodigo(p, "Para editar o perfil ${p.nome}, digite o PIN dele.") { editar(p) }
+                else if (p.id != atual) comCodigoKids(Perfis.ativo(), "Para sair do perfil ${Perfis.ativo().nome}, digite o código.") {
+                    comCodigo(p, "Para entrar no perfil ${p.nome}, digite o PIN dele.") { escolher(p) }
+                }
                 else escolher(p)
             }
             if (p.id == atual) foco = item
@@ -163,7 +173,7 @@ class PerfisActivity : AppCompatActivity() {
                 }
             }
             grade.addView(tile("Adicionar perfil", false, mais, false) {
-                comCodigo(Perfis.ativo(), "Para criar um perfil, digite o código deste perfil Kids.") { editar(null) }
+                comCodigoKids(Perfis.ativo(), "Para criar um perfil, digite o código deste perfil Kids.") { editar(null) }
             })
         }
         coluna.addView(grade)
@@ -178,7 +188,7 @@ class PerfisActivity : AppCompatActivity() {
             acoes.addView(botao("Pronto") { modo = Modo.ESCOLHER; desenhar() })
         } else {
             acoes.addView(botao("Gerenciar perfis") {
-                comCodigo(Perfis.ativo(), "Para gerenciar os perfis, digite o código deste perfil Kids.") { modo = Modo.GERENCIAR; desenhar() }
+                comCodigoKids(Perfis.ativo(), "Para gerenciar os perfis, digite o código deste perfil Kids.") { modo = Modo.GERENCIAR; desenhar() }
             })
             acoes.addView(botao(if (Perfis.perguntarAoAbrir) "Ao abrir: perguntar o perfil" else "Ao abrir: entrar no último") {
                 Perfis.perguntarAoAbrir = !Perfis.perguntarAoAbrir
@@ -223,6 +233,8 @@ class PerfisActivity : AppCompatActivity() {
             ?: Perfis.AVATARES.firstOrNull { a -> Perfis.todos().none { it.avatar == a } } ?: Perfis.AVATARES.first()
         confirmarApagar = false
         kids = p?.kids == true
+        idadeMax = p?.idadeMax ?: Perfis.IDADE_PADRAO
+        tirarPin = false
         nomeDigitado = p?.nome ?: ""
         modo = Modo.EDITAR
         desenhar()
@@ -314,8 +326,6 @@ class PerfisActivity : AppCompatActivity() {
         coluna.addView(grade)
 
         val aviso = sub("").apply { setTextColor(Color.rgb(255, 179, 179)) }
-        var cod1: EditText? = null
-        var cod2: EditText? = null
         if (p?.id != Perfis.PRINCIPAL) {
             coluna.addView(botao(if (kids) "Perfil Kids: ligado" else "Perfil Kids: desligado") {
                 kids = !kids
@@ -323,30 +333,55 @@ class PerfisActivity : AppCompatActivity() {
                 raiz.post { raiz.findViewWithTag<View>("kids")?.requestFocus() }
             }.apply { tag = "kids"; (layoutParams as LinearLayout.LayoutParams).topMargin = dp(14) })
             if (kids) {
-                coluna.addView(sub(if (p?.kids == true) "Só filmes e séries até 12 anos, nada adulto. Para trocar o código, preencha os dois campos."
-                    else "Só filmes e séries até 12 anos, nada adulto. Escolha um código de 4 números para sair do Kids."))
-                val linha = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                        .apply { topMargin = dp(8) }
-                }
-                fun campoCodigo(dica: String) = EditText(this).apply {
-                    hint = dica
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    filters = arrayOf(InputFilter.LengthFilter(4))
-                    gravity = Gravity.CENTER
-                    textSize = 18f
-                    setTextColor(Color.WHITE)
-                    setHintTextColor(Color.argb(120, 255, 255, 255))
-                    setBackgroundResource(R.drawable.bg_campo)
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                    TecladoSaimo.ligar(this)
-                }
-                cod1 = campoCodigo("Código").also { linha.addView(it, LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) }) }
-                cod2 = campoCodigo("Repita o código").also { linha.addView(it, LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT)) }
-                coluna.addView(linha)
+                val rotuloIdade = { i: Int -> if (i == 0) "Livre" else "até $i anos" }
+                coluna.addView(botao("Faixa etária: ${rotuloIdade(idadeMax)}") {
+                    idadeMax = Perfis.IDADES_KIDS[(Perfis.IDADES_KIDS.indexOf(idadeMax) + 1) % Perfis.IDADES_KIDS.size]
+                    desenhar()
+                    raiz.post { raiz.findViewWithTag<View>("idade")?.requestFocus() }
+                }.apply { tag = "idade"; (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
+                coluna.addView(sub("Só filmes e séries com classificação ${if (idadeMax == 0) "Livre" else "até $idadeMax anos"}, nada adulto."))
             }
+        }
+        val temPin = p?.codigo?.isNotBlank() == true
+        coluna.addView(sub(when {
+            kids && temPin -> "Código do Kids (4 números). Para trocar, preencha os dois campos."
+            kids -> "Código do Kids: escolha 4 números para sair do Kids."
+            temPin && tirarPin -> "O PIN será tirado ao salvar."
+            temPin -> "PIN do perfil (opcional): 4 números. Para trocar, preencha os dois campos."
+            else -> "PIN do perfil (opcional): 4 números para entrar, editar e apagar este perfil."
+        }).apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(12) })
+        var cod1: EditText? = null
+        var cod2: EditText? = null
+        if (!tirarPin) {
+            val linha = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(8) }
+            }
+            fun campoCodigo(dica: String) = EditText(this).apply {
+                hint = dica
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                filters = arrayOf(InputFilter.LengthFilter(4))
+                gravity = Gravity.CENTER
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.argb(120, 255, 255, 255))
+                setBackgroundResource(R.drawable.bg_campo)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                TecladoSaimo.ligar(this)
+            }
+            cod1 = campoCodigo(if (kids) "Código" else "PIN").also { linha.addView(it, LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) }) }
+            cod2 = campoCodigo(if (kids) "Repita o código" else "Repita o PIN").also { linha.addView(it, LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT)) }
+            coluna.addView(linha)
+        }
+        if (temPin && !kids) {
+            coluna.addView(botao(if (tirarPin) "Manter o PIN" else "Tirar o PIN") {
+                tirarPin = !tirarPin
+                nomeDigitado = campo.text.toString()
+                desenhar()
+                raiz.post { raiz.findViewWithTag<View>("tirarpin")?.requestFocus() }
+            }.apply { tag = "tirarpin"; (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
         }
         val acoes = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -357,18 +392,17 @@ class PerfisActivity : AppCompatActivity() {
         acoes.addView(botao("Salvar") {
             val nome = campo.text.toString().trim()
             if (nome.isBlank()) { aviso.text = "Escreva um nome para o perfil."; campo.requestFocus(); return@botao }
-            var kidsCodigo: String? = null
-            if (kids) {
-                val c1 = cod1?.text?.toString()?.trim().orEmpty()
-                val c2 = cod2?.text?.toString()?.trim().orEmpty()
-                val precisa = !(p?.kids == true && p.codigo.isNotBlank())
-                if (c1.isNotEmpty() || c2.isNotEmpty() || precisa) {
-                    if (!Regex("\\d{4}").matches(c1)) { aviso.text = "O código do Kids tem 4 números."; cod1?.requestFocus(); return@botao }
-                    if (c1 != c2) { aviso.text = "Os dois códigos não são iguais."; cod2?.requestFocus(); return@botao }
-                    kidsCodigo = c1
-                }
-            } else if (p?.kids == true) kidsCodigo = ""
-            if (p == null) Perfis.criar(nome, avatar, kidsCodigo) else Perfis.editar(p.id, nome, avatar, kidsCodigo)
+            val c1 = cod1?.text?.toString()?.trim().orEmpty()
+            val c2 = cod2?.text?.toString()?.trim().orEmpty()
+            val rotuloPin = if (kids) "O código do Kids" else "O PIN"
+            var pin: String? = null
+            if (tirarPin && !kids) pin = ""
+            else if (c1.isNotEmpty() || c2.isNotEmpty() || (kids && !temPin)) {
+                if (!Regex("\\d{4}").matches(c1)) { aviso.text = "$rotuloPin tem 4 números."; cod1?.requestFocus(); return@botao }
+                if (c1 != c2) { aviso.text = "Os dois campos não são iguais."; cod2?.requestFocus(); return@botao }
+                pin = c1
+            }
+            if (p == null) Perfis.criar(nome, avatar, kids, pin, idadeMax) else Perfis.editar(p.id, nome, avatar, kids, pin, idadeMax)
             modo = Modo.GERENCIAR
             desenhar()
         })

@@ -31,9 +31,18 @@ object Perfis {
     /** Os arquivos de preferências que são de cada perfil (apagados junto com ele). */
     val ARQUIVOS_DO_PERFIL = listOf("saimo", "vodfav", "progresso", "radios", "lembretes", "novelinhas", "ajustes", "remocoes")
 
-    /** `kids`: perfil infantil (só títulos até 12 anos, nada adulto); `codigo`: SHA-256 de saimo-kids:<id>:<4 dígitos>. */
+    /** Faixas do Kids (idadeMax): 0 = Livre. Sem o campo ou fora da lista: 12. */
+    val IDADES_KIDS = listOf(0, 10, 12, 14, 16)
+    const val IDADE_PADRAO = 12
+
+    fun idadeValida(v: Int) = if (v in IDADES_KIDS) v else IDADE_PADRAO
+
+    /**
+     * `kids`: perfil infantil (só títulos até `idadeMax` anos, nada adulto); `codigo`: PIN de 4 dígitos
+     * guardado como SHA-256 de saimo-kids:<id>:<4 dígitos>, em qualquer perfil (vazio = sem PIN; Kids sem PIN não existe).
+     */
     data class Perfil(val id: String, val nome: String, val avatar: String, val em: Long,
-                      val kids: Boolean = false, val codigo: String = "")
+                      val kids: Boolean = false, val codigo: String = "", val idadeMax: Int = IDADE_PADRAO)
     data class Remocao(val id: String, val em: Long)
 
     private const val ARQUIVO = "perfis"
@@ -69,7 +78,8 @@ object Perfis {
                 val id = o.optString("id").takeIf { it.isNotBlank() } ?: continue
                 if (lista.any { it.id == id }) continue
                 lista += Perfil(id, o.optString("nome").ifBlank { "Perfil" }, o.optString("avatar"), o.optLong("em"),
-                    o.optBoolean("kids") && id != PRINCIPAL, o.optString("codigo"))
+                    o.optBoolean("kids") && id != PRINCIPAL && o.optString("codigo").isNotBlank(), o.optString("codigo"),
+                    idadeValida(o.optInt("idadeMax", IDADE_PADRAO)))
             }
         }
         val principal = lista.firstOrNull { it.id == PRINCIPAL } ?: Perfil(PRINCIPAL, "Principal", "gato", 0L)
@@ -79,7 +89,8 @@ object Perfis {
     private fun gravar(lista: List<Perfil>) {
         val a = JSONArray()
         for (p in lista) a.put(JSONObject().put("id", p.id).put("nome", p.nome).put("avatar", p.avatar).put("em", p.em).apply {
-            if (p.kids) { put("kids", true); put("codigo", p.codigo) }
+            if (p.codigo.isNotBlank()) put("codigo", p.codigo)
+            if (p.kids) { put("kids", true); put("idadeMax", p.idadeMax) }
         })
         meus().edit().putString("lista", a.toString()).apply()
         avisar()
@@ -123,39 +134,42 @@ object Perfis {
         java.security.MessageDigest.getInstance("SHA-256").digest("saimo-kids:$id:$codigo".toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    /** Sair deste perfil, editá-lo ou abrir os Ajustes nele pede o código? */
-    fun pedeCodigo(p: Perfil) = p.kids && p.codigo.isNotBlank()
+    /** Entrar neste perfil, editá-lo ou apagá-lo pede o PIN? (Sair do Kids e Ajustes no Kids: só se [Perfil.kids].) */
+    fun pedeCodigo(p: Perfil) = p.codigo.isNotBlank()
 
     fun conferirCodigo(p: Perfil, codigo: String) = !pedeCodigo(p) || hashCodigo(p.id, codigo) == p.codigo
 
     /** O perfil ativo é Kids? */
     fun kidsAtivo(): Boolean = runCatching { ativo().kids }.getOrDefault(false)
 
-    /** `kidsCodigo`: 4 dígitos liga o Kids com esse código; "" desliga; null mantém. */
-    fun criar(nome: String, avatar: String, kidsCodigo: String? = null): Perfil? {
+    /** [pin]: 4 dígitos (opcional; o Kids exige). */
+    fun criar(nome: String, avatar: String, kids: Boolean = false, pin: String? = null, idadeMax: Int = IDADE_PADRAO): Perfil? {
         val lista = todos()
         val limpo = limpar(nome)
         if (limpo.isBlank() || lista.size >= MAX) return null
         val id = novoId()
-        val kids = kidsCodigo != null && Regex("\\d{4}").matches(kidsCodigo)
-        val p = Perfil(id, limpo, avatar, System.currentTimeMillis(), kids, if (kids) hashCodigo(id, kidsCodigo!!) else "")
+        val temPin = pin != null && Regex("\\d{4}").matches(pin)
+        val ehKids = kids && temPin
+        val p = Perfil(id, limpo, avatar, System.currentTimeMillis(), ehKids, if (temPin) hashCodigo(id, pin!!) else "", idadeValida(idadeMax))
         gravar(lista + p)
         Connect.avisarMudancaLocal(app, 1000)
         return p
     }
 
-    fun editar(id: String, nome: String, avatar: String, kidsCodigo: String? = null) {
+    /** [pin]: 4 dígitos troca o PIN; "" tira; null mantém. Kids sem PIN vira perfil comum. */
+    fun editar(id: String, nome: String, avatar: String, kids: Boolean = false, pin: String? = null, idadeMax: Int = IDADE_PADRAO) {
         val limpo = limpar(nome)
         if (limpo.isBlank()) return
         gravar(todos().map {
             if (it.id != id) it else {
-                val base = it.copy(nome = limpo, avatar = avatar, em = System.currentTimeMillis())
-                when {
-                    kidsCodigo == null -> base
-                    kidsCodigo.isEmpty() -> base.copy(kids = false, codigo = "")
-                    id != PRINCIPAL && Regex("\\d{4}").matches(kidsCodigo) -> base.copy(kids = true, codigo = hashCodigo(id, kidsCodigo))
-                    else -> base
+                val codigo = when {
+                    pin == null -> it.codigo
+                    pin.isEmpty() -> ""
+                    Regex("\\d{4}").matches(pin) -> hashCodigo(id, pin)
+                    else -> it.codigo
                 }
+                it.copy(nome = limpo, avatar = avatar, em = System.currentTimeMillis(), codigo = codigo,
+                    kids = kids && id != PRINCIPAL && codigo.isNotBlank(), idadeMax = idadeValida(idadeMax))
             }
         })
         Connect.avisarMudancaLocal(app, 1000)
@@ -246,10 +260,12 @@ object Perfis {
             val local = lista.firstOrNull { it.id == p.id }
             lista = when {
                 local == null && lista.size < MAX && p.nome.isNotBlank() ->
-                    lista + p.copy(nome = limpar(p.nome), kids = p.kids && p.id != PRINCIPAL)
+                    lista + p.copy(nome = limpar(p.nome), kids = p.kids && p.id != PRINCIPAL && p.codigo.isNotBlank(),
+                        idadeMax = idadeValida(p.idadeMax))
                 local != null && p.em > local.em && p.nome.isNotBlank() ->
                     lista.map { if (it.id == p.id) it.copy(nome = limpar(p.nome), avatar = p.avatar, em = p.em,
-                        kids = p.kids && p.id != PRINCIPAL, codigo = p.codigo) else it }
+                        kids = p.kids && p.id != PRINCIPAL && p.codigo.isNotBlank(), codigo = p.codigo,
+                        idadeMax = idadeValida(p.idadeMax)) else it }
                 else -> lista
             }
         }
