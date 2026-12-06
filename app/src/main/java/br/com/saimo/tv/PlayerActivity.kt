@@ -945,7 +945,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         if (proxima != null) {
             fonte = proxima
             (botoes.findViewWithTag<TextView>("fonte"))?.let { b ->
-                b.text = getString(R.string.player_fonte_n, fonte + 1)
+                b.text = rotuloFonte(fonte)
                 Icones.inicio(b, R.drawable.ic_swap)
             }
             tocarFonte(posicao, pausado = aviso.visibility == View.VISIBLE)
@@ -970,7 +970,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                     opcoes = opcoes + adicionadas.map { Titulos.Opcao(versao, it) }
                     fonte = novaPos
                     (botoes.findViewWithTag<TextView>("fonte"))?.let { b ->
-                        b.text = getString(R.string.player_fonte_n, fonte + 1)
+                        b.text = rotuloFonte(fonte)
                         Icones.inicio(b, R.drawable.ic_swap)
                     }
                     tocarFonte(posicao, pausado = aviso.visibility == View.VISIBLE)
@@ -1468,7 +1468,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             botao(Titulos.rotulo(versao), "versao", R.drawable.ic_translate) { painelVersao() }
         }
         if (opcoes.size > 1) {
-            botao(getString(R.string.player_fonte_n, fonte + 1), "fonte", R.drawable.ic_swap) { painelFonte() }
+            botao(rotuloFonte(fonte), "fonte", R.drawable.ic_swap) { painelFonte() }
         }
         if (player?.isCurrentMediaItemLive != true) {
             val vel = player?.playbackParameters?.speed ?: 1f
@@ -1669,7 +1669,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             val tituloPrincipal = if (opcao.ehAddon) {
                 "${getString(R.string.player_fonte_n, i + 1)} · ${opcao.origem}"
             } else {
-                getString(R.string.player_fonte_n, i + 1)
+                rotuloFonte(i)
             }
             val detalhe = if (opcao.ehAddon) {
                 listOfNotNull(
@@ -1682,6 +1682,13 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             }
             Painel.Item(tituloPrincipal, detalhe, marcado = i == fonte) { escolherFonteManual(i) }
         })
+    }
+
+    /** "Fonte 2", ou "Fonte 2 · 4K" quando a lista anuncia a resolução (como no Mac). */
+    private fun rotuloFonte(i: Int): String {
+        val base = getString(R.string.player_fonte_n, i + 1)
+        val q = opcoes.getOrNull(i)?.takeIf { !it.ehAddon }?.let { Vod.qualidade(it.url) } ?: return base
+        return "$base · ${q.uppercase()}"
     }
 
     private fun escolherFonteManual(i: Int) {
@@ -1706,7 +1713,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
     override fun fontes(): JSONArray = JSONArray().apply {
         opcoes.forEachIndexed { i, o ->
-            val rotulo = if (o.ehAddon) "${getString(R.string.player_fonte_n, i + 1)} · ${o.origem}" else getString(R.string.player_fonte_n, i + 1)
+            val rotulo = if (o.ehAddon) "${getString(R.string.player_fonte_n, i + 1)} · ${o.origem}" else rotuloFonte(i)
             put(JSONObject().put("rotulo", rotulo).put("detalhe", Titulos.rotulo(o.versao)))
         }
     }

@@ -35,10 +35,17 @@ object Upscaling {
 
     val modos = listOf(DESLIGADO, NITIDEZ_HD, SUPER_4K)
 
-    fun ativo(): Boolean = Preferencias.upscaling != DESLIGADO
+    /**
+     * O celular não usa: a tela já é pequena e densa, e o caminho de efeitos da GPU deixava o
+     * filme escuro e arroxeado em celulares (o rótulo "Upscale 4K" fazia parecer vídeo 4K).
+     */
+    private val disponivel: Boolean get() = !CorDoVideo.soSdr
+
+    fun ativo(): Boolean = disponivel && Preferencias.upscaling != DESLIGADO
 
     fun sufixoResolucao(alturaDoVideo: Int = 0): String {
         // Com o vídeo já na altura do alvo o upscaling fica desligado: o rótulo não diz que está.
+        if (!disponivel) return ""
         if (alturaDoVideo > 0 && alturaDoVideo >= alvo(Preferencias.upscaling)) return ""
         return when (Preferencias.upscaling) {
             NITIDEZ_HD -> " · Upscale FHD"
@@ -72,7 +79,7 @@ object Upscaling {
     /** O modo que vale para este player agora, considerando o vídeo que está tocando. */
     private fun modoEfetivo(player: ExoPlayer): String {
         val modo = Preferencias.upscaling
-        if (modo == DESLIGADO) return DESLIGADO
+        if (modo == DESLIGADO || !disponivel) return DESLIGADO
         val altura = alturaDoVideo[player] ?: 0
         // Sem saber o tamanho ainda, não liga: o vídeo começa direto pela camada de hardware, e o
         // efeito entra só se o vídeo for menor que o alvo.

@@ -592,6 +592,10 @@ Filmes e séries só têm as fontes que vêm das listas colocadas pela pessoa (c
 
 O celular fica sempre em SDR (`CorDoVideo`): tela HDR de celular ligava o modo HDR da janela e o sistema escurecia o resto da tela e mudava as cores a cada troca de faixa. O decodificador converte HDR para SDR em qualquer tela (`SaimoRenderersFactory`, Android 13+) e, no Android 15+, a janela pede folga HDR 1.0 (`setDesiredHdrHeadroom`), então mesmo o decodificador que ignora a conversão sai em SDR pelo sistema. O TV Box continua em modo HDR quando a TV aceita. O APK do celular foi trocado no release v3.5.7 (mesma versão).
 
+## Fontes 4K e ordem igual ao Mac
+
+`Vod` lê `marcas.txt` do acervo (endereço `base:id` + qualidade): em cada versão a fonte 4K vai primeiro (4K, FHD/HDR, sem marca, HD, SD; ordem do catálogo entre iguais) e o player mostra "Fonte N · 4K". No celular o Upscaling (shader CAS) não existe mais: o caminho de efeitos da GPU deixava o filme escuro e arroxeado, e a opção some dos Ajustes.
+
 ## Licença
 
 Código aberto sob a licença MIT (arquivo `LICENSE`). Bibliotecas de terceiros seguem as licenças delas.

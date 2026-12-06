@@ -257,6 +257,7 @@ class AjustesActivity : TelaComMenu() {
                 { rotuloZeroDelay(it) }
             ) { Preferencias.zeroDelay = it }
         },
+    ) + if (CorDoVideo.soSdr) emptyList() else listOf(
         Opcao(getString(R.string.ajustes_upscaling), { rotuloUpscaling(Preferencias.upscaling) }) {
             escolher(
                 getString(R.string.ajustes_upscaling),

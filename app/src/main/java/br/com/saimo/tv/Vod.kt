@@ -61,6 +61,39 @@ object Vod {
     @Volatile
     private var bases: List<String> = emptyList()
 
+    /// Endereço -> qualidade anunciada na lista de origem ("4k", "fhd", "hd"…), de `marcas.txt`.
+    /// Igual ao Mac: a fonte 4K vai primeiro e ganha o selo "4K" na escolha de fontes.
+    @Volatile private var qualidades: Map<String, String> = emptyMap()
+
+    /** A qualidade anunciada de uma fonte (ex.: "4k"), ou nulo. */
+    fun qualidade(url: String): String? = qualidades[url]
+
+    /** Ordem de preferência, a mesma do Mac: 4K, FHD/HDR, sem marca (costuma ser 1080p), HD, SD. */
+    fun posicaoDaQualidade(q: String?): Int = when (q) {
+        "4k", "uhd" -> 0
+        "fhd", "hdr" -> 1
+        "hd" -> 3
+        "sd" -> 4
+        else -> 2
+    }
+
+    /** As fontes de uma versão na ordem de todos os apps: a de maior resolução primeiro. */
+    fun ordenarPorQualidade(urls: List<String>): List<String> =
+        if (qualidades.isEmpty()) urls else urls.sortedBy { posicaoDaQualidade(qualidades[it]) }
+
+    private suspend fun lerMarcas(context: Context) {
+        if (qualidades.isNotEmpty()) return
+        val texto = arquivo(context, "marcas.txt") ?: return
+        val lidas = HashMap<String, String>()
+        for (linha in texto.lineSequence()) {
+            val campos = linha.split("\t")
+            if (campos.size != 2) continue
+            val endereco = montar(campos[0])
+            if (endereco.isNotEmpty()) lidas[endereco] = campos[1].trim().lowercase()
+        }
+        qualidades = lidas
+    }
+
     /**
      * Sobe quando o formato do catálogo muda.
      *
@@ -124,6 +157,7 @@ object Vod {
         if (encontradas.isNotEmpty()) {
             bases = encontradas
             conferirBases(context, encontradas)
+            runCatching { lerMarcas(context) }
         }
         return out
     }
@@ -197,7 +231,7 @@ object Vod {
             val campos = linha.split("\t")
             if (campos.size < 2 || campos[0].isBlank()) return@mapNotNull null
             val fontes = VodFormato.fontes(campos.drop(1), bases)
-                .mapValues { (_, urls) -> FontesDesativadas.peneirar(urls) }
+                .mapValues { (_, urls) -> ordenarPorQualidade(FontesDesativadas.peneirar(urls)) }
                 .filterValues { it.isNotEmpty() }
             if (fontes.isEmpty()) null else Filme(campos[0], fontes)
         }.toList()
