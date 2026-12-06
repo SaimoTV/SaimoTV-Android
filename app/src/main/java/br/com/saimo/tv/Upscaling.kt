@@ -77,6 +77,11 @@ object Upscaling {
         // Sem saber o tamanho ainda, não liga: o vídeo começa direto pela camada de hardware, e o
         // efeito entra só se o vídeo for menor que o alvo.
         if (altura <= 0) return aplicado[player] ?: DESLIGADO
+        // HDR (HDR10/HLG) não passa pelo shader: o caminho de efeitos é SDR e deixava a imagem
+        // escura e lavada (4K no celular).
+        val transferencia = player.videoFormat?.colorInfo?.colorTransfer
+        if (transferencia == androidx.media3.common.C.COLOR_TRANSFER_ST2084 ||
+            transferencia == androidx.media3.common.C.COLOR_TRANSFER_HLG) return DESLIGADO
         return if (altura >= alvo(modo)) DESLIGADO else modo
     }
 

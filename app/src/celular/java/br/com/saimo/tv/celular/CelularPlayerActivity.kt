@@ -189,6 +189,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
     }
 
     private val ouvinte = object : Player.Listener {
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { modoDeCor(tracks) }
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { if (controles.visibility == View.VISIBLE) atualizarInfo() }
         override fun onPlaybackStateChanged(estado: Int) {
             when (estado) {
@@ -459,5 +460,21 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
     companion object {
         const val EXTRA_INDICE = "indice"
         private const val PRAZO_MS = 15_000L
+    }
+
+    /** Canal HDR numa tela HDR: a janela entra em modo HDR (senão a imagem sai apagada). */
+    private fun modoDeCor(tracks: androidx.media3.common.Tracks) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val hdr = tracks.groups.any { g ->
+            g.type == androidx.media3.common.C.TRACK_TYPE_VIDEO && g.isSelected && (0 until g.length).any { i ->
+                g.isTrackSelected(i) && g.getTrackFormat(i).colorInfo?.colorTransfer.let {
+                    it == androidx.media3.common.C.COLOR_TRANSFER_ST2084 || it == androidx.media3.common.C.COLOR_TRANSFER_HLG
+                }
+            }
+        }
+        @Suppress("DEPRECATION")
+        val telaHdr = runCatching { windowManager.defaultDisplay.isHdr }.getOrDefault(false)
+        val modo = if (hdr && telaHdr) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        if (window.colorMode != modo) window.colorMode = modo
     }
 }
