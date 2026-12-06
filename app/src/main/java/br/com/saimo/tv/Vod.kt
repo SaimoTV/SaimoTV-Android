@@ -68,6 +68,16 @@ object Vod {
     /** A qualidade anunciada de uma fonte (ex.: "4k"), ou nulo. */
     fun qualidade(url: String): String? = qualidades[url]
 
+    /** Selo legível da qualidade: "4K", "Full HD", "HD", "SD" (igual em todos os apps). */
+    fun seloDaQualidade(url: String): String? = when (qualidades[url]) {
+        "4k", "uhd" -> "4K"
+        "fhd" -> "Full HD"
+        "hd" -> "HD"
+        "sd" -> "SD"
+        "hdr" -> "HDR"
+        else -> null
+    }
+
     /** Ordem de preferência, a mesma do Mac: 4K, FHD/HDR, sem marca (costuma ser 1080p), HD, SD. */
     fun posicaoDaQualidade(q: String?): Int = when (q) {
         "4k", "uhd" -> 0

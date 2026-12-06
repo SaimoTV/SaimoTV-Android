@@ -1684,11 +1684,11 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         })
     }
 
-    /** "Fonte 2", ou "Fonte 2 · 4K" quando a lista anuncia a resolução (como no Mac). */
+    /** "Fonte 2", ou "Fonte 2 · 4K" / "· Full HD" / "· HD" quando a lista diz a resolução. */
     private fun rotuloFonte(i: Int): String {
         val base = getString(R.string.player_fonte_n, i + 1)
-        val q = opcoes.getOrNull(i)?.takeIf { !it.ehAddon }?.let { Vod.qualidade(it.url) } ?: return base
-        return "$base · ${q.uppercase()}"
+        val q = opcoes.getOrNull(i)?.takeIf { !it.ehAddon }?.let { Vod.seloDaQualidade(it.url) } ?: return base
+        return "$base · $q"
     }
 
     private fun escolherFonteManual(i: Int) {
