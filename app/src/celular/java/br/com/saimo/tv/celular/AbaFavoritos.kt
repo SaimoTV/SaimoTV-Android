@@ -65,20 +65,9 @@ internal class AbaFavoritos(private val tela: AppCompatActivity) {
         val inicial = favs.map { f -> poster(f.titulo, f.serie, f.letra, f.ano) }
         tarefa?.cancel()
         tarefa = tela.lifecycleScope.launch(br.com.saimo.tv.semDerrubar) {
-            val todas = br.com.saimo.tv.Vod.entradas(tela)
-            val porNome = todas.groupBy { br.com.saimo.tv.Vod.normalizar(br.com.saimo.tv.Generos.semAno(it.titulo)) }
-            val acertados = favs.map { f ->
-                val candidatos = porNome[br.com.saimo.tv.Vod.normalizar(br.com.saimo.tv.Generos.semAno(f.titulo))].orEmpty()
-                val anoDoFav = f.ano.ifBlank { Regex("\\((\\d{4})\\)\\s*$").find(f.titulo)?.groupValues?.get(1).orEmpty() }
-                val mesmo = candidatos.filter { it.serie == f.serie }
-                // Só troca pelo título do acervo quando é inequívoco (nome inteiro ou ano iguais);
-                // senão duas séries de mesmo nome (refilmagens) viravam a mesma e uma sumia.
-                val melhor = mesmo.firstOrNull { br.com.saimo.tv.Vod.normalizar(it.achado.titulo) == br.com.saimo.tv.Vod.normalizar(f.titulo) }
-                    ?: mesmo.firstOrNull { anoDoFav.isNotBlank() && it.achado.ano == anoDoFav }
-                    ?: mesmo.singleOrNull()
-                if (melhor != null) poster(melhor.achado.titulo, melhor.serie, melhor.achado.letra, melhor.achado.ano)
-                else poster(f.titulo, f.serie, f.letra, f.ano)
-            }.distinctBy { it.alvo.serie to it.alvo.titulo to it.alvo.ano }
+            // Nome e tipo do acervo (mesma regra do TV Box: VodFavoritos.casar).
+            val acertados = br.com.saimo.tv.VodFavoritos.casar(tela, favs).map { f -> poster(f.titulo, f.serie, f.letra, f.ano) }
+                .distinctBy { it.alvo.serie to it.alvo.titulo to it.alvo.ano }
             val l = mutableListOf<Fileira>()
             fileiraCanais?.let { l += it }
             val f = acertados.filter { !it.alvo.serie }; val s = acertados.filter { it.alvo.serie }

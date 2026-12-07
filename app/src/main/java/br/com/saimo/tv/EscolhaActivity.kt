@@ -438,7 +438,13 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 titulo = item.nomeCompleto, capa = "", inicial = item.titulo.take(1).uppercase(),
                 procurarCapa = item.serie, alvo = alvo,
                 aoMenu = { alternarFavorito(alvo) },
-            ) { FichaActivity.abrir(this, alvo) }
+            ) {
+                // Nome e tipo do acervo (o favorito pode ter vindo de outro aparelho com o ano no nome).
+                lifecycleScope.launch(semDerrubar) {
+                    val certo = VodFavoritos.casar(this@EscolhaActivity, listOf(item)).first()
+                    FichaActivity.abrir(this@EscolhaActivity, Alvo(certo.titulo, certo.serie, certo.letra, certo.ano))
+                }
+            }
         })
     }
 

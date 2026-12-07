@@ -667,3 +667,6 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
   8002 (wss), para TVs de sistema novo.
 - Add-ons na sincronia: lê e grava os nomes de campo de todos os apps; add-on sem
   manifesto é instalado pelo endereço.
+
+## Tipo e nome do acervo na sincronia e nos favoritos (3.5.11)
+`Generos.tipoCerto(título, série)`: se só há ficha do outro tipo com esse nome, vale o outro. Usado ao receber onde parou (filme que o Roku mandava como série "T1 E1"; os que já tinham entrado são convertidos em filme em `SincroniaConnect.aplicarDoPerfil`) e favoritos. `VodFavoritos.casar` troca o favorito pelo nome e tipo do acervo (ex.: "Como Eu Conheci Sua Mãe (2005)" × acervo sem ano), no TV Box (grade e Início) e no celular: o favorito vindo de outro aparelho não abria a ficha, embora a busca achasse.

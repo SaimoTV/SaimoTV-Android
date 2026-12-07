@@ -221,6 +221,8 @@ object SincroniaConnect {
 
     /** Junta o que veio do celular ao que a TV tem. */
     suspend fun aplicar(context: Context, json: JSONObject) {
+        // As fichas dizem se um título é filme ou série (ver filmeNoAcervo).
+        runCatching { Generos.carregar(context) }
         val lista = json.optJSONArray("perfis")
         if (lista == null) {
             // App sem perfis do outro lado: os campos de sempre são do perfil principal.
@@ -247,6 +249,13 @@ object SincroniaConnect {
         json.optJSONObject("listas")?.let { runCatching { aplicarListas(context, it) } }
         runCatching { aplicarAddonsEDebrid(json) }
     }
+    /**
+     * Filme que chegou como série "T1 E1": o Roku até a 3.5.10 gravava o filme
+     * com temporada 1 e episódio 1 e o mandava como série. O acervo decide:
+     * tem ficha de filme com esse nome e nenhuma de série.
+     */
+    private fun filmeNoAcervo(titulo: String): Boolean = !Generos.tipoCerto(titulo, true)
+
     /** Junta onde parou e os favoritos de um perfil vindos do outro aparelho. */
     private fun aplicarDoPerfil(context: Context, id: String, json: JSONObject) {
         val reg = Remocoes.juntar(context, id, json)
@@ -276,11 +285,14 @@ object SincroniaConnect {
         for (i in 0 until lista.length()) {
             val p = lista.optJSONObject(i) ?: continue
             val titulo = p.optString("titulo").takeIf { it.isNotBlank() } ?: continue
-            val serie = p.optString("tipo") == "s"
+            var serie = p.optString("tipo") == "s"
             val ano = p.optString("ano")
             val letra = p.optString("letra")
-            val temporada = p.optInt("temporada")
-            val episodio = p.optInt("episodio")
+            var temporada = p.optInt("temporada")
+            var episodio = p.optInt("episodio")
+            if (serie && temporada == 1 && episodio == 1 && filmeNoAcervo(titulo)) {
+                serie = false; temporada = 0; episodio = 0
+            }
             val pos = p.optLong("pos")
             val em = p.optLong("em")
             if (pos <= 0 || (serie && (temporada <= 0 || episodio <= 0))) continue
@@ -303,6 +315,22 @@ object SincroniaConnect {
                 editor.putString("u|$nome", "$meta\t$temporada\t$episodio").putLong("u|$nome|t", em)
             }
         }
+        // Os "T1 E1" de filme que já tinham entrado aqui viram filme de novo.
+        for ((k, v) in prefs.all) {
+            if (!k.startsWith("u|") || k.endsWith("|t")) continue
+            val nome = k.removePrefix("u|")
+            val c = (v as? String)?.split("\t") ?: continue
+            if (c.getOrNull(6) != "1" || c.getOrNull(7) != "1" || !filmeNoAcervo(nome)) continue
+            val ep = Progresso.chaveEpisodio(nome, 1, 1)
+            val f = Progresso.chaveFilme(nome)
+            val pos = prefs.getLong(ep, 0L)
+            val em = prefs.getLong("$ep|t", 0L)
+            if (pos > 0 && prefs.getLong("$f|t", 0L) < em) {
+                editor.putLong(f, pos).putLong("$f|d", prefs.getLong("$ep|d", 0L)).putLong("$f|t", em)
+                    .putString("m|$f", listOf(nome, "f", c.getOrNull(2).orEmpty().ifBlank { letraDoTitulo(nome) }, "", "", "0").joinToString("\t"))
+            }
+            editor.remove(k).remove("$k|t").remove(ep).remove("$ep|d").remove("$ep|t").remove("m|$ep")
+        }
         editor.apply()
 
         val titulos = json.optJSONArray("favTitulos") ?: JSONArray()
@@ -314,7 +342,9 @@ object SincroniaConnect {
         for (i in 0 until titulos.length()) {
             val f = titulos.optJSONObject(i) ?: continue
             val titulo = f.optString("titulo").takeIf { it.isNotBlank() } ?: continue
-            val serie = f.optString("tipo") == "s"
+            val tipoQueVeio = f.optString("tipo") == "s"
+            // O tipo que vale é o do acervo (favorito de série chegava como filme e não abria).
+            val serie = Generos.tipoCerto(titulo, tipoQueVeio)
             val ano = f.optString("ano")
             if (Remocoes.tituloRemovido(reg.fav, if (serie) "s" else "f", titulo, ano, f.optLong("em"))) continue
             if (atuais.none { it.titulo == titulo && it.serie == serie && (it.ano == ano || ano.isBlank() || it.ano.isBlank()) }) {

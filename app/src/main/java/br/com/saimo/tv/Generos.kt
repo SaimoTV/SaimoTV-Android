@@ -218,6 +218,17 @@ object Generos {
      * O pôster de um título, pelo id que o gerador já resolveu. Quem não tem
      * ficha fica sem capa — e a tela põe uma marca no lugar.
      */
+    /**
+     * Filme ou série, pelo acervo: se só existe ficha do outro tipo com esse
+     * nome, vale o outro. Corrige o que chega de outros aparelhos com o tipo
+     * trocado (filme como "T1 E1", série favoritada como filme).
+     */
+    fun tipoCerto(titulo: String, serie: Boolean): Boolean {
+        if (!prontos) return serie
+        val tem = { s: Boolean -> registro(titulo, s) != null || registro(semAno(titulo), s) != null }
+        return if (!tem(serie) && tem(!serie)) !serie else serie
+    }
+
     fun capa(titulo: String, serie: Boolean): String? =
         registro(titulo, serie)?.poster?.let {
             when {

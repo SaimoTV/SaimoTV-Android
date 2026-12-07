@@ -46,6 +46,29 @@ object VodFavoritos {
 
     fun lista(context: Context): List<Item> = carregar(context).toList()
 
+    /**
+     * Os favoritos com o nome e o tipo que o acervo usa. O que veio de outro
+     * aparelho pode ter o ano no nome ("Como Eu Conheci Sua Mãe (2005)") ou o
+     * tipo trocado (série como filme): assim a ficha não achava o título,
+     * embora a busca achasse. Só troca quando é inequívoco.
+     */
+    suspend fun casar(context: Context, favs: List<Item>): List<Item> {
+        val todas = Vod.entradas(context)
+        if (todas.isEmpty()) return favs
+        val porNome = todas.groupBy { Vod.normalizar(Generos.semAno(it.achado.titulo)) }
+        return favs.map { f ->
+            val candidatos = porNome[Vod.normalizar(Generos.semAno(f.titulo))].orEmpty()
+            val anoDoFav = f.ano.ifBlank { Regex("\\((\\d{4})\\)\\s*$").find(f.titulo)?.groupValues?.get(1).orEmpty() }
+            fun escolher(lista: List<Vod.Entrada>) =
+                lista.firstOrNull { Vod.normalizar(it.achado.titulo) == Vod.normalizar(f.titulo) }
+                    ?: lista.firstOrNull { anoDoFav.isNotBlank() && it.achado.ano == anoDoFav }
+                    ?: lista.singleOrNull()
+            val melhor = escolher(candidatos.filter { it.serie == f.serie })
+                ?: escolher(candidatos.filter { it.serie != f.serie })
+            if (melhor != null) Item(melhor.achado.titulo, melhor.serie, melhor.achado.letra, melhor.achado.ano) else f
+        }.distinctBy { Triple(it.serie, it.titulo, it.ano) }
+    }
+
     /** Troca de perfil: a lista guardada na memória era do anterior. */
     fun esquecer() { cache = null }
 

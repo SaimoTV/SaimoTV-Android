@@ -209,7 +209,7 @@ class GradeActivity : TelaComMenu() {
                         Item(Alvo(f.titulo, false, letra, ""), Vod.normalizar(f.titulo), anoDe(f.titulo, ""))
                     }
                 }
-                else -> VodFavoritos.lista(this@GradeActivity).map { f ->
+                else -> VodFavoritos.casar(this@GradeActivity, VodFavoritos.lista(this@GradeActivity)).map { f ->
                     Item(Alvo(f.titulo, f.serie, f.letra, f.ano), Vod.normalizar(f.titulo), anoDe(f.titulo, f.ano))
                 }
             }
