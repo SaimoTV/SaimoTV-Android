@@ -629,6 +629,7 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
 - **Brilho** nas opções do canal ao vivo (segurar o OK), no player de filmes e séries e no player do
   celular (`Brilho.kt`: camada escura sobre a janela; vale também na TV, que não deixa mexer na luz).
 - **Assistidos**: filtro no On Demand (TV Box: botão ao lado dos filtros; celular: engrenagem > Filtrar).
+- **Coleção** (3.5.11): botão na grade do On Demand (TV Box e celular) com franquias (Marvel, DC, Star Wars...), estúdios e canais (Pixar, Netflix, HBO...) e temas, cada um com o grupo e quantos títulos a grade tem. Dados do `colecoes.txt` do catálogo (`ColecoesVod.kt`).
 - Segurar o OK no canal abre as opções mesmo em controles que só repetem a tecla.
 - Busca: a lista de resultados não é mais compartilhada com o adaptador (travava e voltava à tela inicial).
 - Fora da tela o filme/canal não toca mais (sessão de mídia solta no `onStop`).

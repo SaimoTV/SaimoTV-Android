@@ -100,6 +100,8 @@ class GradeActivity : TelaComMenu() {
     private var idadeMax: Int? = null
     private var notaMin = 0
     private var paisFiltro: String? = null
+    /// Coleção do colecoes.txt (Marvel, DC, Pixar, Netflix, temas...); nulo = todas.
+    private var colecaoFiltro: String? = null
     /// 0 todos, 1 só os já assistidos, 2 só os não assistidos.
     private var vistosFiltro = 0
     private val adaptador = Capas()
@@ -143,6 +145,7 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradeNota).setOnClickListener { escolherNota() }
         findViewById<TextView>(R.id.gradeVistos).setOnClickListener { escolherVistos() }
         findViewById<TextView>(R.id.gradePais).setOnClickListener { escolherPais() }
+        findViewById<TextView>(R.id.gradeColecao).setOnClickListener { escolherColecao() }
         findViewById<TextView>(R.id.gradeOrdem).setOnClickListener {
             val opcoes = mutableListOf(Ordem.NOVOS to R.string.grade_novos, Ordem.AZ to R.string.grade_az)
             if (InfoDosTitulos.prontos) {
@@ -168,6 +171,7 @@ class GradeActivity : TelaComMenu() {
         Generos.carregar(this)
         InfoDosTitulos.carregar(this)
         CategoriasVod.carregar(this)
+        ColecoesVod.carregar(this)
         todos = withContext(Dispatchers.Default) {
             when (tipo) {
                 FILMES, SERIES -> {
@@ -238,6 +242,7 @@ class GradeActivity : TelaComMenu() {
                     (paisFiltro?.let { p -> d?.pais == p } ?: true)
             }
         }
+        colecaoFiltro?.let { c -> lista = lista.filter { ColecoesVod.tem(it.alvo.titulo, it.alvo.serie, c) } }
         if (vistosFiltro != 0) {
             val assistidos = Progresso.titulosAssistidos(this)
             lista = lista.filter { Progresso.foiAssistido(assistidos, it.alvo.titulo, it.alvo.serie) == (vistosFiltro == 1) }
@@ -312,6 +317,11 @@ class GradeActivity : TelaComMenu() {
             Icones.fim(this, R.drawable.ic_dropdown)
             visibility = if (comFiltros) View.VISIBLE else View.GONE
         }
+        findViewById<TextView>(R.id.gradeColecao).apply {
+            text = "Coleção: " + (ColecoesVod.rotulo(colecaoFiltro) ?: "Todas")
+            Icones.fim(this, R.drawable.ic_dropdown)
+            visibility = if (ColecoesVod.prontas && tipo != FAVORITOS && tipo != EXTRAS) View.VISIBLE else View.GONE
+        }
         findViewById<TextView>(R.id.gradePais).apply {
             text = "País: " + (InfoDosTitulos.paises.firstOrNull { it.first == paisFiltro }?.second ?: getString(R.string.vod_todos))
             Icones.fim(this, R.drawable.ic_dropdown)
@@ -358,6 +368,20 @@ class GradeActivity : TelaComMenu() {
         Painel.mostrar(this, "País", opcoes.map { (codigo, nome) ->
             Painel.Item(nome, marcado = paisFiltro == codigo) { paisFiltro = codigo; aplicar() }
         })
+    }
+
+    /** Franquias, estúdios e canais, temas: só as que têm algum título nesta grade. */
+    private fun escolherColecao() {
+        val conta = HashMap<String, Int>()
+        for (item in todos) for (f in ColecoesVod.filtros) {
+            if (ColecoesVod.tem(item.alvo.titulo, item.alvo.serie, f.id)) conta[f.id] = (conta[f.id] ?: 0) + 1
+        }
+        val itens = mutableListOf(Painel.Item("Todas", marcado = colecaoFiltro == null) { colecaoFiltro = null; aplicar() })
+        for (f in ColecoesVod.filtros) {
+            val n = conta[f.id] ?: continue
+            itens += Painel.Item(f.rotulo, "${f.grupo} · $n", marcado = colecaoFiltro == f.id) { colecaoFiltro = f.id; aplicar() }
+        }
+        Painel.mostrar(this, "Coleção", itens)
     }
 
     private fun escolherVistos() {
