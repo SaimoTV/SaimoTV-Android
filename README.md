@@ -323,6 +323,12 @@ via YouTube saiu na 2.0 por isso).
 
 Na 3.3.6 o motor saiu da TV Box (era metade do APK). Na 3.5.5 ele voltou, leve: o `SaimoTorrent` perdeu as bibliotecas em C (SHA em Rust puro, sem TLS) e o `libsaimotorrent.so` ocupa 1,8 MB (arm64) e 1,6 MB (armv7) comprimidos. TV Box ~7,9 MB, celular ~9,3 MB. Fonte torrent de addon sem Debrid toca pelo motor (`MotorTorrent.kt`, servidor em 127.0.0.1); com Debrid, vai pelo Debrid, e se o Debrid não tiver o torrent pronto (fora do cache) toca pelo motor em vez de pular a fonte. Testado no emulador arm64: Sintel com 33 pares, vídeo saindo pelo servidor local.
 
+## Celular: janelinha (picture-in-picture)
+
+- **Filmes, séries e ao vivo** (`Janelinha.kt`): botão **Janelinha** no player (na fila de botões do filme/série; ícone no topo do ao vivo). Ao sair do app com o vídeo tocando (Home ou gesto), entra sozinha (Android 12+ com `setAutoEnterEnabled`; antes, pelo `onUserLeaveHint`).
+- Na janelinha: botão tocar/pausar, proporção do vídeo, sem controles por cima. Fechar no X encerra o player (o ponto do filme fica guardado).
+- O `PlayerActivity` só tem PiP no celular (`app/src/celular/AndroidManifest.xml`); lá o `<layout minWidth=720dp>` dos óculos é removido, senão a janelinha ficava do tamanho da tela. TV Box não muda.
+
 ## Celular: ao vivo, transmissão e downloads (3.5.5)
 
 - **Lista de canais na lateral** (`GavetaDeCanais.kt`): no player ao vivo, o botão de lista ou deslizar para a direita a partir do terço esquerdo abre as categorias e os canais por cima do vídeo, como no TV Box; o canal continua tocando e escolher outro troca sem sair. Voltar ou tocar fora fecha.

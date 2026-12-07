@@ -288,6 +288,39 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
         lifecycleScope.launch(semDerrubar) { preparar() }
         handler.post(tique)
+        receptorJanelinha = Janelinha.ouvirPausa(this) { alternarPausa() }
+    }
+
+    // MARK: - Janelinha (celular)
+
+    private var receptorJanelinha: android.content.BroadcastReceiver? = null
+
+    private fun atualizarJanelinha() {
+        val p = player ?: return
+        Janelinha.atualizar(this, p.playWhenReady, p.videoSize.width, p.videoSize.height)
+    }
+
+    private fun entrarNaJanelinha() {
+        val p = player ?: return
+        if (Janelinha.entrar(this, p.playWhenReady, p.videoSize.width, p.videoSize.height)) esconderControles()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ entra sozinho (setAutoEnterEnabled); antes disso, aqui.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S && player?.isPlaying == true) entrarNaJanelinha()
+    }
+
+    override fun onPictureInPictureModeChanged(naJanelinha: Boolean, config: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(naJanelinha, config)
+        if (naJanelinha) {
+            esconderControles()
+            pular.visibility = View.GONE
+            proximo.visibility = View.GONE
+        } else if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
+            // Fechou a janelinha no X: o filme acaba aqui (o ponto já foi guardado no onStop).
+            finish()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1001,6 +1034,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             if (rotulo.isNotBlank()) rotulo += Upscaling.sufixoResolucao(videoSize.height)
             resolucao.text = rotulo
             resolucao.visibility = if (rotulo.isBlank()) View.GONE else View.VISIBLE
+            atualizarJanelinha()
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -1044,6 +1078,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             video.keepScreenOn = isPlaying
             atualizarBotaoPausa()
+            atualizarJanelinha()
             if (!isPlaying) guardar()
             // O celular mostra play/pausa e a barra do filme: avisa na hora.
             Connect.notificarMudancaDeEstado()
@@ -1494,6 +1529,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                 posicaoMs = p?.currentPosition ?: 0))
             p?.pause()
         }
+        if (Janelinha.disponivel(this)) botao(getString(R.string.player_janelinha), "janelinha", R.drawable.ic_pip) { entrarNaJanelinha() }
         botao(getString(R.string.player_qualidade), "qualidade", R.drawable.ic_hd) { painelQualidade() }
         botao(getString(R.string.proporcao_titulo), "proporcao", R.drawable.ic_aspect_ratio) { Proporcao.escolher(this, video) }
         botao(getString(R.string.brilho_titulo), "brilho", R.drawable.ic_brightness) { Brilho.escolher(this) }
@@ -1536,6 +1572,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     }
 
     private fun mostrarControles(focarLinha: Boolean = true) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode) return
         topo.visibility = View.VISIBLE
         base.visibility = View.VISIBLE
         // A legenda sobe acima da barra e dos botões enquanto eles estão na tela.
@@ -1885,6 +1922,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        Janelinha.soltar(this, receptorJanelinha)
         if (player != null) Telemetria.parou()
         sessao?.release()
         player?.let { AudioInteligente.liberar(it) }

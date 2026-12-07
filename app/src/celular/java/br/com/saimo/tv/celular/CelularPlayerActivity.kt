@@ -1,12 +1,10 @@
 package br.com.saimo.tv.celular
 
-import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Rational
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -101,11 +99,15 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
                 addListener(ouvinte)
             }
         video.player = player
+        receptorJanelinha = br.com.saimo.tv.Janelinha.ouvirPausa(this) {
+            if (player.isPlaying) player.pause() else player.play()
+        }
         tocar(indice)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        br.com.saimo.tv.Janelinha.soltar(this, receptorJanelinha)
         if (::player.isInitialized) player.release()
         super.onDestroy()
     }
@@ -124,14 +126,28 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ::player.isInitialized && player.isPlaying) {
-            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
+        // Android 12+ entra sozinho (setAutoEnterEnabled); antes disso, aqui.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && ::player.isInitialized && player.isPlaying) entrarNaJanelinha()
+    }
+
+    private var receptorJanelinha: android.content.BroadcastReceiver? = null
+
+    private fun atualizarJanelinha() {
+        if (!::player.isInitialized) return
+        br.com.saimo.tv.Janelinha.atualizar(this, player.playWhenReady, player.videoSize.width, player.videoSize.height)
+    }
+
+    private fun entrarNaJanelinha() {
+        if (!::player.isInitialized) return
+        if (br.com.saimo.tv.Janelinha.entrar(this, player.playWhenReady, player.videoSize.width, player.videoSize.height)) {
+            mostrarControles(false)
         }
     }
 
     override fun onPictureInPictureModeChanged(naJanelinha: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(naJanelinha, config)
         if (naJanelinha) { mostrarControles(false); aviso.visibility = View.GONE; gaveta.fechar() }
+        else if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) finish()  // fechou no X
     }
 
     // ---------- tocar ----------
@@ -191,7 +207,11 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     private val ouvinte = object : Player.Listener {
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { modoDeCor(tracks) }
-        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { if (controles.visibility == View.VISIBLE) atualizarInfo() }
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+            if (controles.visibility == View.VISIBLE) atualizarInfo()
+            atualizarJanelinha()
+        }
+        override fun onIsPlayingChanged(isPlaying: Boolean) { atualizarJanelinha() }
         override fun onPlaybackStateChanged(estado: Int) {
             when (estado) {
                 Player.STATE_READY -> {
@@ -261,6 +281,8 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
     }
 
     private fun mostrarControles(mostrar: Boolean, fixo: Boolean = false) {
+        // Na janelinha não há controles (o toque de um botão que a abriu chamava de novo).
+        if (mostrar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) return
         if (mostrar) runCatching { atualizarInfo() }
         handler.removeCallbacks(esconder)
         controles.animate().alpha(if (mostrar) 1f else 0f).setDuration(180).withStartAction {
@@ -377,6 +399,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         topo.addView(icone(R.drawable.ic_subtitles, getString(R.string.player_audio_legenda)) { Faixas.audioELegenda(this, player) })
         topo.addView(icone(R.drawable.ic_aspect_ratio, getString(R.string.proporcao_titulo)) { br.com.saimo.tv.Proporcao.escolher(this, video) })
         topo.addView(icone(R.drawable.ic_brightness, getString(R.string.brilho_titulo)) { br.com.saimo.tv.Brilho.escolher(this) })
+        if (br.com.saimo.tv.Janelinha.disponivel(this)) topo.addView(icone(R.drawable.ic_pip, getString(R.string.player_janelinha)) { entrarNaJanelinha() })
         // Com a TV conectada pelo Saimo Connect: manda este canal para ela.
         // Sem TV conectada o botão também aparece: abre a folha com as TVs da rede.
         topo.addView(icone(R.drawable.ic_live_tv, getString(R.string.celular_connect_ver_na_tv)) {

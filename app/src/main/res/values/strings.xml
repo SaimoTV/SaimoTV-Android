@@ -168,6 +168,7 @@
     <string name="player_ver_creditos">Ver créditos</string>
     <string name="player_pausar">Pausar</string>
     <string name="player_tocar">Continuar</string>
+    <string name="player_janelinha">Janelinha</string>
     <string name="player_episodios">Episódios</string>
     <string name="player_proximo_ep">Próximo</string>
     <string name="player_audio_legenda">Áudio e legendas</string>

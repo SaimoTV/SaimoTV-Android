@@ -54,6 +54,11 @@
             android:value="br.com.saimo.tv.celular.OpcoesDoCast" />
         <!-- A abertura da TV não é a porta de entrada aqui. -->
         <!-- Telas da TV Box abertas no celular: em pé (com os layouts de res/layout do celular). -->
+        <!-- Filme e série: janelinha (picture-in-picture) só no celular. -->
+        <!-- O tamanho mínimo da janela (feito para os óculos) deixava a janelinha do tamanho da tela. -->
+        <activity android:name="br.com.saimo.tv.PlayerActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true" tools:node="merge">
+            <layout tools:node="removeAll" />
+        </activity>
         <activity android:name="br.com.saimo.tv.NovelinhaPlayerActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
         <activity android:name="br.com.saimo.tv.AjustesActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
         <activity android:name="br.com.saimo.tv.GradeActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" tools:node="merge" />
