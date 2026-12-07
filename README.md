@@ -229,6 +229,10 @@ nem o endereço.
   link). Os canais entram no Ao vivo na seção **Minhas listas** (depois das
   demais), com logo, ordenados por nome, e a Busca os encontra. Tudo fica só no
   aparelho: índice em SharedPreferences e um JSON de canais por lista em
+  `files/minhas_listas/`. **Editar nome e link** (3.5.11): OK numa lista mostra o
+  link e abre o diálogo com nome e link preenchidos; link novo é baixado antes
+  (`MinhasListas.trocarLink`) e o antigo vai para as remoções; só o nome:
+  `renomear`. Link repetido é recusado.
   `files/minhas_listas/`. Até 10 listas; ativar/desativar, atualizar e remover
   (com confirmação). Lista de link atualiza sozinha ao abrir o app se passou de
   12 h (em segundo plano; se falhar, fica a guardada); lista de arquivo não tem

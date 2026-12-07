@@ -25,7 +25,8 @@ import kotlinx.coroutines.Dispatchers
  * "Adicionar por link", "Escolher arquivo" e uma linha por lista; OK numa lista
  * abre Atualizar / Ativar-Desativar / Remover. O link é digitado num diálogo
  * igual ao do "Endereço das listas": OK no campo abre o teclado e o celular
- * conectado (Saimo Connect) escreve no campo em foco. Nunca mostra o link.
+ * conectado (Saimo Connect) escreve no campo em foco. "Editar nome e link"
+ * abre o mesmo diálogo com o nome e o link da lista, para ver e trocar.
  */
 object MinhasListasTela {
 
@@ -83,6 +84,9 @@ object MinhasListasTela {
 
     fun abrirLista(activity: Activity, l: MinhasListas.Lista, escolherArquivo: (String?) -> Unit, aoMudar: () -> Unit) {
         Painel.mostrar(activity, l.nome, listOf(
+            Painel.Item(activity.getString(R.string.ml_editar), l.link ?: "Veio de um arquivo: só o nome muda", icone = R.drawable.ic_link) {
+                mostrarLink(activity, escolherArquivo, aoMudar, editar = l)
+            },
             Painel.Item("Atualizar", if (l.link == null) "Escolha o arquivo de novo" else null, icone = R.drawable.ic_replay) {
                 if (l.link == null) { escolherArquivo(l.id); return@Item }
                 Toast.makeText(activity, "Atualizando a lista…", Toast.LENGTH_SHORT).show()
@@ -161,7 +165,7 @@ object MinhasListasTela {
         mostrarLink(activity, {}, aoMudar, voltarAoPainel = false)
 
     private fun mostrarLink(activity: Activity, escolherArquivo: (String?) -> Unit, aoMudar: () -> Unit,
-                            voltarAoPainel: Boolean = true) {
+                            voltarAoPainel: Boolean = true, editar: MinhasListas.Lista? = null) {
         if (activity.isFinishing || activity.isDestroyed) return
         val dialogo = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
         val vista = LayoutInflater.from(activity).inflate(R.layout.dialogo_minha_lista, null)
@@ -176,6 +180,14 @@ object MinhasListasTela {
         val fechar = vista.findViewById<TextView>(R.id.mlFechar)
         Icones.inicio(adicionar, R.drawable.ic_check)
         Icones.inicio(fechar, R.drawable.ic_close)
+        if (editar != null) {
+            // Editar: o mesmo diálogo, já com o nome e o link (visível) da lista.
+            vista.findViewById<TextView>(R.id.mlTitulo).text = activity.getString(R.string.ml_titulo_editar)
+            adicionar.text = activity.getString(R.string.ml_salvar)
+            vista.findViewById<TextView>(R.id.mlArquivo).visibility = View.GONE
+            campoNome.setText(editar.nome)
+            if (editar.link != null) campoLink.setText(editar.link) else campoLink.isEnabled = false
+        }
 
         // O celular escreve no campo em que a pessoa está.
         var atual: EditText = campoLink
@@ -205,6 +217,13 @@ object MinhasListasTela {
         adicionar.setOnClickListener {
             if (ocupado) return@setOnClickListener
             val digitado = campoLink.text.toString().trim()
+            // Editar sem trocar o link (ou lista de arquivo): só o nome.
+            if (editar != null && (editar.link == null || (digitado == editar.link && campoUsuario.text.isBlank()))) {
+                MinhasListas.renomear(editar.id, campoNome.text.toString())
+                dialogo.dismiss()
+                if (!activity.isFinishing && !activity.isDestroyed) reabrir(activity, escolherArquivo, aoMudar)
+                return@setOnClickListener
+            }
             val usuario = campoUsuario.text.toString().trim()
             val senha = campoSenha.text.toString()
             // Com usuário e senha, o campo de cima é o servidor; sem eles, é o link da lista.
@@ -233,8 +252,11 @@ object MinhasListasTela {
                 try {
                     val canais = MinhasListas.baixar(link)
                     val nome = campoNome.text.toString()
-                    withContext(Dispatchers.IO) { MinhasListas.adicionar(nome, link, canais) }
-                    Toast.makeText(activity, "Lista adicionada: ${canais.descricao()}", Toast.LENGTH_LONG).show()
+                    withContext(Dispatchers.IO) {
+                        if (editar != null) MinhasListas.trocarLink(editar.id, nome, link, canais)
+                        else MinhasListas.adicionar(nome, link, canais)
+                    }
+                    Toast.makeText(activity, (if (editar != null) "Lista salva: " else "Lista adicionada: ") + canais.descricao(), Toast.LENGTH_LONG).show()
                     dialogo.dismiss()
                     if (!activity.isFinishing && !activity.isDestroyed) {
                         if (voltarAoPainel) reabrir(activity, escolherArquivo, aoMudar) else aoMudar()
@@ -276,6 +298,6 @@ object MinhasListasTela {
         }
         dialogo.show()
         Vr.telaCheia(dialogo.window)
-        campoLink.requestFocus()
+        if (editar != null) campoNome.requestFocus() else campoLink.requestFocus()
     }
 }

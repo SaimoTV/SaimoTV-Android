@@ -483,6 +483,9 @@
     <string name="ml_falta_usuario_senha">Usuário e senha andam juntos: preencha os dois, ou deixe os dois em branco se a lista é só um link</string>
     <string name="ml_nome">Nome (opcional)</string>
     <string name="ml_adicionar">Adicionar</string>
+    <string name="ml_titulo_editar">Editar lista</string>
+    <string name="ml_salvar">Salvar</string>
+    <string name="ml_editar">Editar nome e link</string>
     <string name="ml_baixando">Baixando a lista…</string>
     <string name="ml_celular_dica">Cole o link da sua lista M3U: só isso já basta. Usuário e senha são opcionais, para listas que pedem login. Dá para escrever pelo celular (Saimo Connect).</string>
     <string name="player_transmitir">Transmitir</string>

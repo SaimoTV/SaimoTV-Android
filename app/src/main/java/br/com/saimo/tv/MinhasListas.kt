@@ -310,6 +310,7 @@ object MinhasListas {
     @Synchronized
     fun adicionar(nome: String?, link: String?, lido: Lido) {
         if (listas.size >= MAXIMO_LISTAS) throw Erro("Você já tem $MAXIMO_LISTAS listas. Remova uma para adicionar outra.")
+        if (link != null && listas.any { it.link == link.trim() }) throw Erro("Essa lista já está adicionada")
         val id = novoId()
         gravarCanais(id, lido.canais)
         val r = lido.acervo.gravar(pastaDoAcervo(id))
@@ -329,6 +330,38 @@ object MinhasListas {
             if (it.id == id) it.copy(atualizadaEm = System.currentTimeMillis(), canais = lido.canais.size,
                 filmes = r.filmes, series = r.series) else it
         })
+    }
+
+    /** Só o nome (o link e os canais ficam). */
+    @Synchronized
+    fun renomear(id: String, nome: String) {
+        val novo = nome.trim()
+        if (novo.isEmpty()) return
+        gravarIndice(listas.map { if (it.id == id) it.copy(nome = novo) else it })
+        Connect.avisarMudancaLocal(app, 1000)
+    }
+
+    /**
+     * Troca o link (e o nome) de uma lista, com o que já foi baixado do link novo.
+     * O link antigo vai para as remoções, para não voltar pela conta.
+     */
+    @Synchronized
+    fun trocarLink(id: String, nome: String?, link: String, lido: Lido) {
+        val antiga = listas.firstOrNull { it.id == id } ?: return
+        val novoLink = link.trim()
+        if (listas.any { it.id != id && it.link == novoLink }) throw Erro("Essa lista já está adicionada")
+        gravarCanais(id, lido.canais)
+        val r = lido.acervo.gravar(pastaDoAcervo(id))
+        val novoNome = nome?.trim()?.takeIf { it.isNotEmpty() } ?: antiga.nome
+        gravarIndice(listas.map {
+            if (it.id == id) it.copy(nome = novoNome, link = novoLink, atualizadaEm = System.currentTimeMillis(),
+                canais = lido.canais.size, filmes = r.filmes, series = r.series) else it
+        })
+        if (antiga.link != novoLink) {
+            Remocoes.anotarLista(app, antiga.link, removida = true)
+            Remocoes.anotarLista(app, novoLink, removida = false)
+        }
+        Connect.avisarMudancaLocal(app, 1000)
     }
 
     @Synchronized
