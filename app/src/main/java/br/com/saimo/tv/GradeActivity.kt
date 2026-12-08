@@ -275,7 +275,33 @@ class GradeActivity : TelaComMenu() {
     private fun anoDe(titulo: String, ano: String) =
         ano.toIntOrNull() ?: ANO.find(titulo)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
+    /// O filtro em andamento: um novo cancela o anterior.
+    private var filtragem: kotlinx.coroutines.Job? = null
+
+    /**
+     * Refaz a grade com os filtros. A conta (dezenas de milhares de títulos
+     * no acervo inteiro) roda fora da thread da tela: nela, uma TV Box fraca
+     * engasgava segundos a cada filtro escolhido.
+     */
     private fun aplicar() {
+        atualizarBotoes()
+        filtragem?.cancel()
+        val base = todos
+        val genero = genero; val anos = anos; val idadeMax = idadeMax; val notaMin = notaMin
+        val paisFiltro = paisFiltro; val colecaoFiltro = colecaoFiltro; val serieFiltro = serieFiltro
+        val vistosFiltro = vistosFiltro; val ordem = ordem; val tipo = tipo
+        filtragem = lifecycleScope.launch(semDerrubar) {
+            val lista = withContext(Dispatchers.Default) {
+                filtrar(base, genero, anos, idadeMax, notaMin, paisFiltro, colecaoFiltro, serieFiltro, vistosFiltro, ordem, tipo)
+            }
+            mostrarLista(lista)
+        }
+    }
+
+    private fun filtrar(
+        todos: List<Item>, genero: String, anos: IntRange?, idadeMax: Int?, notaMin: Int, paisFiltro: String?,
+        colecaoFiltro: String?, serieFiltro: Boolean?, vistosFiltro: Int, ordem: Ordem, tipo: String,
+    ): List<Item> {
         var lista = if (genero.isEmpty()) todos else todos.filter { Generos.tem(it.alvo.titulo, it.alvo.serie, genero) }
         if (anos != null || idadeMax != null || notaMin > 0 || paisFiltro != null) {
             lista = lista.filter { item ->
@@ -313,6 +339,10 @@ class GradeActivity : TelaComMenu() {
             Ordem.POPULARES -> lista.sortedWith(compareByDescending<Item> {
                 InfoDosTitulos.de(it.alvo.titulo, it.alvo.serie)?.popularidade ?: 0 }.thenBy { it.ordem })
         }
+        return lista
+    }
+
+    private fun mostrarLista(lista: List<Item>) {
         vistos = lista
         adaptador.notifyDataSetChanged()
         findViewById<TextView>(R.id.gradeContagem).text =
@@ -330,7 +360,9 @@ class GradeActivity : TelaComMenu() {
         letras.visibility = if (adaptadorLetras.letras.isEmpty()) View.GONE else View.VISIBLE
         atualizarBotoes()
         capas.scrollToPosition(0)
-        focarQuandoPronto { capas.getChildAt(0) }
+        // Depois da nova passada de layout: a capa de antes da troca é
+        // reaproveitada, e o foco nela escapava para o avatar do menu.
+        capas.post { focarQuandoPronto { capas.findViewHolderForAdapterPosition(0)?.itemView } }
     }
 
     private fun atualizarBotoes() {
