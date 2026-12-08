@@ -21,9 +21,17 @@ object Aparelho {
     /// 1,5 GB: pega os Fire TV Stick de 1 GB e os TV Box genéricos de 1 GB,
     /// que o sistema às vezes reporta com um pouco a mais.
     private const val LIMITE_BYTES = 1_536L * 1024 * 1024
+    private const val LIMITE_MODESTA = 2_560L * 1024 * 1024
 
     @Volatile
     var poucaMemoria: Boolean = false
+        private set
+
+    /// TV Box de 2 GB (o sistema reporta 1,8–2 GB): aguenta o app, mas não o
+    /// buffer cheio de 96 MB com o guia aberto por cima. Uma Aquário STV-3000
+    /// Plus (Android 11, 2 GB) congelava inteira abrindo o guia do Ao vivo.
+    @Volatile
+    var memoriaModesta: Boolean = false
         private set
 
     fun conhecer(context: Context) {
@@ -32,5 +40,6 @@ object Aparelho {
         val info = ActivityManager.MemoryInfo()
         gerente.getMemoryInfo(info)
         poucaMemoria = gerente.isLowRamDevice || info.totalMem in 1..LIMITE_BYTES
+        memoriaModesta = poucaMemoria || info.totalMem in 1..LIMITE_MODESTA
     }
 }

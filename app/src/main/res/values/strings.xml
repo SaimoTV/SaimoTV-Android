@@ -315,6 +315,8 @@
     <string name="pagina_todos_az">Todos, com filtros</string>
     <string name="pagina_ver_mais">Ver todos</string>
     <string name="ondemand_categorias">Categorias</string>
+    <string name="ondemand_colecoes">Coleções</string>
+    <string name="ondemand_colecao_sobre">Tudo de %1$s no acervo, filmes e séries juntos.</string>
     <string name="radios_recentes">Ouvidas por último</string>
     <string name="eventos_ao_vivo">Ao vivo agora</string>
     <string name="eventos_em_breve">Começa em breve</string>

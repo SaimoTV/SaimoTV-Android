@@ -164,7 +164,11 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
                 // Teto em bytes, não em porcentagem: com largeHeap a porcentagem
                 // vira 40 MB de capas num aparelho de 1 GB, e o sistema mata o app.
                 MemoryCache.Builder()
-                    .maxSizeBytes(if (Aparelho.poucaMemoria) 18 * 1024 * 1024 else 64 * 1024 * 1024)
+                    .maxSizeBytes(when {
+                        Aparelho.poucaMemoria -> 18 * 1024 * 1024
+                        Aparelho.memoriaModesta -> 32 * 1024 * 1024
+                        else -> 64 * 1024 * 1024
+                    })
                     .build()
             }
             // Em disco, as imagens sobrevivem ao reinício e a grade abre cheia.

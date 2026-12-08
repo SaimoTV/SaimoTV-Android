@@ -63,8 +63,15 @@ class GradeActivity : TelaComMenu() {
         }
         const val FAVORITOS = "favoritos"
         const val EXTRAS = "extras"
+        /// Uma coleção (Marvel, Pixar, Natal...) com filmes e séries juntos.
+        const val COLECAO = "colecao"
         private const val TIPO = "grade.tipo"
         private const val GENERO = "grade.genero"
+        private const val COLECAO_ID = "grade.colecao"
+
+        /** A grade já filtrada por uma coleção; [tipo] [COLECAO] junta filmes e séries. */
+        fun abrirColecao(context: Context, tipo: String, colecao: String) =
+            context.startActivity(intent(context, tipo).putExtra(COLECAO_ID, colecao))
 
         fun intent(context: Context, tipo: String, genero: String = ""): Intent =
             Intent(context, GradeActivity::class.java).putExtra(TIPO, tipo).putExtra(GENERO, genero)
@@ -112,6 +119,7 @@ class GradeActivity : TelaComMenu() {
         super.onCreate(savedInstanceState)
         tipo = intent.getStringExtra(TIPO) ?: FILMES
         genero = intent.getStringExtra(GENERO).orEmpty()
+        colecaoFiltro = intent.getStringExtra(COLECAO_ID)
         // Sem o código não há Extras — nem por um atalho antigo.
         if (tipo == EXTRAS && !Unlock.unlocked) { finish(); return }
         setContentView(R.layout.activity_grade)
@@ -129,6 +137,7 @@ class GradeActivity : TelaComMenu() {
             EXTRAS -> R.string.vod_extras
             else -> R.string.vod_filmes
         })
+        if (tipo == COLECAO) findViewById<TextView>(R.id.gradeTitulo).text = ColecoesVod.rotulo(colecaoFiltro) ?: "Coleção"
         val colunas = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - 140) / 150)
             .toInt().coerceIn(if (BuildConfig.FLAVOR == "celular") 3 else 4, 8)
         this.colunas = colunas
@@ -172,8 +181,16 @@ class GradeActivity : TelaComMenu() {
         InfoDosTitulos.carregar(this)
         CategoriasVod.carregar(this)
         ColecoesVod.carregar(this)
+        if (tipo == COLECAO) ColecoesVod.rotulo(colecaoFiltro)?.let { findViewById<TextView>(R.id.gradeTitulo).text = it }
         todos = withContext(Dispatchers.Default) {
             when (tipo) {
+                COLECAO -> Vod.entradas(this@GradeActivity).filter { e ->
+                    val a = e.achado
+                    Generos.capa(a.titulo, a.serie) != null
+                }.map { e ->
+                    val a = e.achado
+                    Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano))
+                }
                 FILMES, SERIES -> {
                     val entradas = Vod.entradas(this@GradeActivity)
                     if (entradas.isNotEmpty()) {
@@ -371,17 +388,21 @@ class GradeActivity : TelaComMenu() {
     }
 
     /** Franquias, estúdios e canais, temas: só as que têm algum título nesta grade. */
-    private fun escolherColecao() {
-        val conta = HashMap<String, Int>()
-        for (item in todos) for (f in ColecoesVod.filtros) {
-            if (ColecoesVod.tem(item.alvo.titulo, item.alvo.serie, f.id)) conta[f.id] = (conta[f.id] ?: 0) + 1
+    private fun escolherColecao() = lifecycleScope.launch(semDerrubar) {
+        // Uma consulta por título, fora da tela: título × coleção na thread da
+        // tela travava a TV Box e o Android fechava a grade.
+        val base = todos
+        val conta = withContext(Dispatchers.Default) {
+            val c = HashMap<String, Int>()
+            for (item in base) for (id in ColecoesVod.ids(item.alvo.titulo, item.alvo.serie)) c[id] = (c[id] ?: 0) + 1
+            c
         }
         val itens = mutableListOf(Painel.Item("Todas", marcado = colecaoFiltro == null) { colecaoFiltro = null; aplicar() })
         for (f in ColecoesVod.filtros) {
             val n = conta[f.id] ?: continue
             itens += Painel.Item(f.rotulo, "${f.grupo} · $n", marcado = colecaoFiltro == f.id) { colecaoFiltro = f.id; aplicar() }
         }
-        Painel.mostrar(this, "Coleção", itens)
+        Painel.mostrar(this@GradeActivity, "Coleção", itens)
     }
 
     private fun escolherVistos() {

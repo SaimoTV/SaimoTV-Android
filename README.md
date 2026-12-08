@@ -410,7 +410,7 @@ Medido no emulador de 1 GB (12/10/2026, antes → depois): Ao vivo abrindo em
 5,3 s → 0,8 s; Programação em 1,8 s → 0,2 s; filme com 150 MB → 75 MB de
 memória; rádio com 33% → 18% de CPU; multi tela com 32% → 20%.
 
-Detecção de "pouca memória" em `Aparelho.kt` (isLowRamDevice ou até 1,5 GB).
+Detecção de "pouca memória" em `Aparelho.kt` (isLowRamDevice ou até 1,5 GB). "Memória modesta" (até 2,5 GB, TV Box de 2 GB): buffer do Ao vivo de até 60 s/48 MB, cache de imagens de 32 MB e, ao abrir o guia pela seta direita, o canal para de vez (decodificador e buffer soltos) e volta ao sair do guia, ou toca só o canal escolhido nele. Uma Aquário STV-3000 Plus (Android 11, 2 GB) congelava abrindo o guia de canal em canal.
 
 ## Estrutura
 
@@ -630,6 +630,7 @@ classificação de conteúdo, e a descrição da loja sem prometer canais, filme
   celular (`Brilho.kt`: camada escura sobre a janela; vale também na TV, que não deixa mexer na luz).
 - **Assistidos**: filtro no On Demand (TV Box: botão ao lado dos filtros; celular: engrenagem > Filtrar).
 - **Coleção** (3.5.11): botão na grade do On Demand (TV Box e celular) com franquias (Marvel, DC, Star Wars...), estúdios e canais (Pixar, Netflix, HBO...) e temas, cada um com o grupo e quantos títulos a grade tem. Dados do `colecoes.txt` do catálogo (`ColecoesVod.kt`).
+  Desde a 3.5.12 também à vista: fileira **Coleções** logo abaixo das Categorias no On Demand (e em Filmes e Séries), um cartão por coleção com colagem dos mais populares e quantos títulos tem; o cartão abre a grade da coleção (`GradeActivity.COLECAO`, filmes e séries juntos). O menu da grade conta as coleções com uma consulta por título, fora da thread da tela (título × coleção na thread principal travava a TV Box e o Android fechava a grade).
 - Segurar o OK no canal abre as opções mesmo em controles que só repetem a tecla.
 - Busca: a lista de resultados não é mais compartilhada com o adaptador (travava e voltava à tela inicial).
 - Fora da tela o filme/canal não toca mais (sessão de mídia solta no `onStop`).

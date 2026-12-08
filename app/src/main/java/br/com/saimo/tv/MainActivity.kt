@@ -428,6 +428,13 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
                 .setTargetBufferBytes(32 * 1024 * 1024)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build()
+        } else if (Aparelho.memoriaModesta) {
+            // TV Box de 2 GB: um minuto e 48 MB ainda cobrem qualquer engasgo de rede.
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(20_000, 60_000, 1_500, 4_000)
+                .setTargetBufferBytes(48 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build()
         } else {
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(32_000, 120_000, 1_500, 5_000)
@@ -1372,6 +1379,15 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private fun openGuide() {
+        // TV Box de 2 GB: o canal para de vez antes do guia cobrir a tela. Com
+        // ele só pausado, decodificador e buffer seguiam ocupados por baixo, e
+        // abrir o guia de canal em canal acabava congelando o aparelho inteiro.
+        if (Aparelho.memoriaModesta && ::player.isInitialized) {
+            handler.removeCallbacks(soltarPlayerParado)
+            player.stop()
+            playerSolto = true
+            voltandoDoGuia = true
+        }
         startActivityForResult(
             Intent(this, GuideActivity::class.java)
                 .putExtra(GuideActivity.EXTRA_CHANNEL, ordered[current].name),
@@ -1384,7 +1400,11 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         if (requestCode != REQUEST_GUIDE || resultCode != Activity.RESULT_OK) return
         val name = data?.getStringExtra(GuideActivity.EXTRA_CHANNEL) ?: return
         val index = ordered.indexOfFirst { it.name == name }
-        if (index >= 0) play(index)
+        if (index >= 0) {
+            // Escolheu outro canal no guia: toca só ele, sem antes religar o anterior.
+            playerSolto = false
+            play(index)
+        }
     }
 
     // MARK: - Multi tela
@@ -2014,6 +2034,16 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
     }
     private var playerSolto = false
+    /// O guia parou o canal ([openGuide]); a volta decide o que tocar.
+    private var voltandoDoGuia = false
+    /// Depois do onActivityResult (que vem logo após o onStart): se o guia não
+    /// escolheu outro canal, volta o de antes.
+    private val retomarDepoisDoGuia = Runnable {
+        if (playerSolto && !emSegundoPlano) {
+            playerSolto = false
+            play(current, sourceIndex)
+        }
+    }
 
     /** Os relógios do Ao vivo, que só fazem sentido com ele na tela. */
     private fun pararRelogios() {
@@ -2055,7 +2085,11 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             }
         }
         val mudouUpscaling = ::player.isInitialized && Upscaling.aplicar(player)
-        if (playerSolto || mudouUpscaling) {
+        if (voltandoDoGuia && playerSolto && !mudouUpscaling) {
+            voltandoDoGuia = false
+            handler.post(retomarDepoisDoGuia)
+        } else if (playerSolto || mudouUpscaling) {
+            voltandoDoGuia = false
             playerSolto = false
             play(current, sourceIndex)
         } else if (::player.isInitialized) {

@@ -249,6 +249,10 @@ open class PaginaActivity : TelaComMenu() {
             guardarContagens(quantos)
             lista += categorias(destaques, quantos, colecoes).also { categoriasProntas = it }
         }
+        // Marvel, DC, Star Wars, Pixar, Netflix, temas: à vista, logo abaixo das
+        // categorias, em vez de escondidas no filtro da grade.
+        val filaColecoes = filaColecoes()
+        if (todos) filaColecoes?.let { lista += it }
         continuar()?.let { lista += it }
 
         lista += filasDosDestaques(destaques)
@@ -258,6 +262,7 @@ open class PaginaActivity : TelaComMenu() {
             Inicio.Cartao(getString(R.string.pagina_todos_az), "", "A–Z") {
                 GradeActivity.abrir(atual(), tipo)
             })))
+        if (!todos) filaColecoes?.let { lista.add(minOf(2, lista.size), it) }
         if (!montou) mostrar(lista)
 
         if (todos) montarTodos(lista) else montarTipo(lista)
@@ -265,6 +270,57 @@ open class PaginaActivity : TelaComMenu() {
             lista += AddonsService.carregarFilasCatalogo(this, filtroSerie = if (todos) null else serie)
         }
         mostrar(lista)
+    }
+
+    /**
+     * Coleções (colecoes.txt) com títulos nesta página: um cartão por coleção,
+     * com a colagem dos mais populares e quantos títulos tem. No On Demand vale
+     * o acervo inteiro (a grade junta filmes e séries); em Filmes e Séries, só o tipo.
+     */
+    private suspend fun filaColecoes(): Inicio.Fila? {
+        val serie: Boolean? = when (tipo) {
+            TODOS -> null
+            GradeActivity.FILMES -> false
+            GradeActivity.SERIES -> true
+            else -> return null
+        }
+        ColecoesVod.carregar(this)
+        if (!ColecoesVod.prontas) return null
+        InfoDosTitulos.carregar(this)
+        val entradas = Vod.entradas(this)
+        val (conta, capas) = withContext(Dispatchers.Default) {
+            val conta = HashMap<String, Int>()
+            val capas = HashMap<String, MutableList<Pair<Int, String>>>()
+            for (e in entradas) {
+                if (serie != null && e.serie != serie) continue
+                val a = e.achado
+                val ids = ColecoesVod.ids(a.titulo, a.serie)
+                if (ids.isEmpty()) continue
+                val capa = Generos.capa(a.titulo, a.serie) ?: continue
+                val pop = InfoDosTitulos.de(a.titulo, a.serie)?.popularidade ?: 0
+                for (id in ids) {
+                    conta[id] = (conta[id] ?: 0) + 1
+                    capas.getOrPut(id) { mutableListOf() } += pop to capa
+                }
+            }
+            conta to capas.mapValues { (_, l) -> l.sortedByDescending { it.first }.map { it.second }.distinct().take(4) }
+        }
+        val numero = java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR"))
+        val tipoDaGrade = if (serie == null) GradeActivity.COLECAO else tipo
+        val cartoes = ColecoesVod.filtros.filter { (conta[it.id] ?: 0) >= 4 }.map { f ->
+            val quantos = getString(R.string.ondemand_titulos, numero.format(conta[f.id] ?: 0))
+            Inicio.Cartao(
+                titulo = f.rotulo, capa = "", inicial = f.rotulo.take(1),
+                subtitulo = quantos,
+                colagem = capas[f.id].orEmpty(),
+                icone = ColecoesVod.icone(f.grupo),
+                cor = ColecoesVod.cor(f.grupo),
+                meta = "${f.grupo} · $quantos",
+                sinopse = getString(R.string.ondemand_colecao_sobre, f.rotulo),
+            ) { GradeActivity.abrirColecao(atual(), tipoDaGrade, f.id) }
+        }
+        if (cartoes.isEmpty()) return null
+        return Inicio.Fila(getString(R.string.ondemand_colecoes), cartoes, Inicio.Tipo.SECAO)
     }
 
     /** Uma página de um tipo só: lançamentos, gêneros e o A a Z. */
