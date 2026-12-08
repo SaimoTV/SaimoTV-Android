@@ -70,6 +70,14 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             }
             // As categorias do TV Box (On Demand): cartões coloridos com capas.
             lista += Fileira(tela.getString(R.string.ondemand_categorias), emptyList(), categorias = categorias(destaques))
+            // Marvel, DC, Star Wars, Pixar, Netflix, temas: à vista, logo abaixo das categorias.
+            val numero = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("pt-BR"))
+            br.com.saimo.tv.ColecoesVod.resumos(tela, serie = null, capasPorColecao = 3).map { r ->
+                Categoria(r.filtro.rotulo, br.com.saimo.tv.ColecoesVod.icone(r.filtro.grupo), br.com.saimo.tv.ColecoesVod.cor(r.filtro.grupo), r.capas,
+                    detalhe = tela.getString(R.string.ondemand_titulos, numero.format(r.quantos))) {
+                    GradeActivity.abrirColecao(tela, GradeActivity.COLECAO, r.filtro.id)
+                }
+            }.takeIf { it.isNotEmpty() }?.let { lista += Fileira(tela.getString(R.string.ondemand_colecoes), emptyList(), categorias = it) }
             continuar()?.let { lista += it }
             for (f in destaques) {
                 val itens = f.itens

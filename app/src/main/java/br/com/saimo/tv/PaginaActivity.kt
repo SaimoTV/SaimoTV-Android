@@ -284,35 +284,15 @@ open class PaginaActivity : TelaComMenu() {
             GradeActivity.SERIES -> true
             else -> return null
         }
-        ColecoesVod.carregar(this)
-        if (!ColecoesVod.prontas) return null
-        InfoDosTitulos.carregar(this)
-        val entradas = Vod.entradas(this)
-        val (conta, capas) = withContext(Dispatchers.Default) {
-            val conta = HashMap<String, Int>()
-            val capas = HashMap<String, MutableList<Pair<Int, String>>>()
-            for (e in entradas) {
-                if (serie != null && e.serie != serie) continue
-                val a = e.achado
-                val ids = ColecoesVod.ids(a.titulo, a.serie)
-                if (ids.isEmpty()) continue
-                val capa = Generos.capa(a.titulo, a.serie) ?: continue
-                val pop = InfoDosTitulos.de(a.titulo, a.serie)?.popularidade ?: 0
-                for (id in ids) {
-                    conta[id] = (conta[id] ?: 0) + 1
-                    capas.getOrPut(id) { mutableListOf() } += pop to capa
-                }
-            }
-            conta to capas.mapValues { (_, l) -> l.sortedByDescending { it.first }.map { it.second }.distinct().take(4) }
-        }
         val numero = java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR"))
         val tipoDaGrade = if (serie == null) GradeActivity.COLECAO else tipo
-        val cartoes = ColecoesVod.filtros.filter { (conta[it.id] ?: 0) >= 4 }.map { f ->
-            val quantos = getString(R.string.ondemand_titulos, numero.format(conta[f.id] ?: 0))
+        val cartoes = ColecoesVod.resumos(this, serie).map { r ->
+            val f = r.filtro
+            val quantos = getString(R.string.ondemand_titulos, numero.format(r.quantos))
             Inicio.Cartao(
                 titulo = f.rotulo, capa = "", inicial = f.rotulo.take(1),
                 subtitulo = quantos,
-                colagem = capas[f.id].orEmpty(),
+                colagem = r.capas,
                 icone = ColecoesVod.icone(f.grupo),
                 cor = ColecoesVod.cor(f.grupo),
                 meta = "${f.grupo} · $quantos",

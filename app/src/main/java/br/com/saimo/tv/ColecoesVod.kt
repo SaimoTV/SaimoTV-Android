@@ -29,6 +29,40 @@ object ColecoesVod {
 
     fun rotulo(id: String?): String? = filtros.firstOrNull { it.id == id }?.rotulo
 
+    /** Uma coleção com títulos no acervo: quantos e as capas dos mais populares. */
+    class Resumo(val filtro: Filtro, val quantos: Int, val capas: List<String>)
+
+    /**
+     * As coleções com pelo menos 4 títulos (com capa) do acervo, na ordem do
+     * arquivo (franquias, estúdios e canais, temas). [serie] nulo = filmes e séries.
+     */
+    suspend fun resumos(context: Context, serie: Boolean?, capasPorColecao: Int = 4): List<Resumo> {
+        carregar(context)
+        if (!prontas) return emptyList()
+        InfoDosTitulos.carregar(context)
+        val entradas = Vod.entradas(context)
+        return withContext(Dispatchers.Default) {
+            val conta = HashMap<String, Int>()
+            val capas = HashMap<String, MutableList<Pair<Int, String>>>()
+            for (e in entradas) {
+                if (serie != null && e.serie != serie) continue
+                val a = e.achado
+                val ids = ids(a.titulo, a.serie)
+                if (ids.isEmpty()) continue
+                val capa = Generos.capa(a.titulo, a.serie) ?: continue
+                val pop = InfoDosTitulos.de(a.titulo, a.serie)?.popularidade ?: 0
+                for (id in ids) {
+                    conta[id] = (conta[id] ?: 0) + 1
+                    capas.getOrPut(id) { mutableListOf() } += pop to capa
+                }
+            }
+            filtros.filter { (conta[it.id] ?: 0) >= 4 }.map { f ->
+                Resumo(f, conta[f.id] ?: 0, capas[f.id].orEmpty().sortedByDescending { it.first }
+                    .map { it.second }.distinct().take(capasPorColecao))
+            }
+        }
+    }
+
     /** Cor do cartão de cada grupo no On Demand. */
     fun cor(grupo: String): Int = when (grupo) {
         "Franquias" -> 0xFFFF6B6B.toInt()
