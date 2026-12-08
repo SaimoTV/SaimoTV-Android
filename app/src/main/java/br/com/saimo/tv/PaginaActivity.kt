@@ -230,6 +230,7 @@ open class PaginaActivity : TelaComMenu() {
         // que leva segundos para ler, completa por trás.
         if (todos && !montou) contagensGuardadas()?.let { quantos ->
             val rapida = mutableListOf<Inicio.Fila>()
+            rapida += filaFiltros()
             rapida += categorias(destaques, quantos, emptyMap()).also { categoriasProntas = it }
             continuar()?.let { rapida += it }
             rapida += filasDosDestaques(destaques)
@@ -253,16 +254,19 @@ open class PaginaActivity : TelaComMenu() {
         // categorias, em vez de escondidas no filtro da grade.
         val filaColecoes = filaColecoes()
         if (todos) filaColecoes?.let { lista += it }
+        // Todos os filtros à vista, no alto: gênero, ano, idade, nota, país,
+        // coleção, assistidos e ordem, valendo para o acervo inteiro.
+        if (todos || tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES) lista.add(0, filaFiltros())
         continuar()?.let { lista += it }
 
         lista += filasDosDestaques(destaques)
         // Numa página de um tipo, o acervo inteiro com filtros (gênero, ano,
         // idade, nota) logo na segunda fileira, sem precisar descer a página toda.
-        if (!todos) lista.add(minOf(1, lista.size), Inicio.Fila(getString(R.string.pagina_explorar), listOf(
+        if (!todos) lista.add(minOf(if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO) 2 else 1, lista.size), Inicio.Fila(getString(R.string.pagina_explorar), listOf(
             Inicio.Cartao(getString(R.string.pagina_todos_az), "", "A–Z") {
                 GradeActivity.abrir(atual(), tipo)
             })))
-        if (!todos) filaColecoes?.let { lista.add(minOf(2, lista.size), it) }
+        if (!todos) filaColecoes?.let { lista.add(minOf(if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO) 3 else 2, lista.size), it) }
         if (!montou) mostrar(lista)
 
         if (todos) montarTodos(lista) else montarTipo(lista)
@@ -301,6 +305,37 @@ open class PaginaActivity : TelaComMenu() {
         }
         if (cartoes.isEmpty()) return null
         return Inicio.Fila(getString(R.string.ondemand_colecoes), cartoes, Inicio.Tipo.SECAO)
+    }
+
+    /**
+     * A fileira "Filtrar o acervo": um botão por filtro. Cada um abre a grade
+     * (do acervo inteiro, no On Demand; do tipo, em Filmes e Séries) com o
+     * menu daquele filtro já aberto; lá os outros filtros seguem no alto.
+     */
+    private fun filaFiltros(): Inicio.Fila {
+        val destino = if (todos) GradeActivity.TUDO else tipo
+        val sobre = getString(if (todos) R.string.ondemand_filtrar_sobre_tudo else R.string.ondemand_filtrar_sobre_tipo)
+        fun botao(rotulo: String, chave: String?, icone: Int = 0) = Inicio.Cartao(
+            titulo = rotulo, capa = "", inicial = "", icone = icone,
+            meta = getString(R.string.ondemand_filtrar), sinopse = sobre,
+        ) {
+            if (chave == null) GradeActivity.abrir(atual(), destino)
+            else GradeActivity.abrirComFiltro(atual(), destino, chave)
+        }
+        fun rotulo(r: Int) = getString(r, "").trim(' ', ':')
+        val botoes = mutableListOf(botao(getString(if (todos) R.string.grade_tudo else R.string.pagina_todos_az), null, R.drawable.ic_filter_list))
+        if (todos) botoes += botao(rotulo(R.string.grade_tipo), "tipo")
+        if (Generos.todos.isNotEmpty()) botoes += botao(rotulo(R.string.grade_genero), "genero")
+        if (InfoDosTitulos.prontos) {
+            botoes += botao(rotulo(R.string.grade_ano), "ano")
+            botoes += botao(rotulo(R.string.grade_idade), "idade")
+            botoes += botao(rotulo(R.string.grade_nota), "nota")
+            botoes += botao("País", "pais")
+        }
+        if (ColecoesVod.prontas) botoes += botao(getString(R.string.grade_colecao), "colecao")
+        botoes += botao(rotulo(R.string.grade_vistos), "vistos")
+        botoes += botao(rotulo(R.string.grade_ordem), "ordem")
+        return Inicio.Fila(getString(R.string.ondemand_filtrar), botoes, Inicio.Tipo.FILTRO)
     }
 
     /** Uma página de um tipo só: lançamentos, gêneros e o A a Z. */
@@ -505,8 +540,10 @@ open class PaginaActivity : TelaComMenu() {
         adaptador.trocar(lista.toList())
         if (!montou) {
             montou = true
+            // O foco começa no primeiro conteúdo, não nos filtros do alto.
+            val primeira = if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO && lista.size > 1) 1 else 0
             focarQuandoPronto {
-                filas.findViewHolderForAdapterPosition(0)?.itemView
+                filas.findViewHolderForAdapterPosition(primeira)?.itemView
                     ?.findViewById<RecyclerView>(R.id.filaCapas)?.getChildAt(0)
             }
         }

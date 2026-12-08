@@ -65,6 +65,14 @@ class GradeActivity : TelaComMenu() {
         const val EXTRAS = "extras"
         /// Uma coleção (Marvel, Pixar, Natal...) com filmes e séries juntos.
         const val COLECAO = "colecao"
+        /// O acervo inteiro (filmes e séries juntos), com todos os filtros: o
+        /// destino da fileira "Filtrar" do topo do On Demand.
+        const val TUDO = "tudo"
+        private const val ABRIR_FILTRO = "grade.abrirFiltro"
+
+        /** Grade do acervo inteiro, já com o menu do [filtro] aberto ("genero", "ano", "idade"...). */
+        fun abrirComFiltro(context: Context, tipo: String, filtro: String) =
+            context.startActivity(intent(context, tipo).putExtra(ABRIR_FILTRO, filtro))
         private const val TIPO = "grade.tipo"
         private const val GENERO = "grade.genero"
         private const val COLECAO_ID = "grade.colecao"
@@ -109,6 +117,8 @@ class GradeActivity : TelaComMenu() {
     private var paisFiltro: String? = null
     /// Coleção do colecoes.txt (Marvel, DC, Pixar, Netflix, temas...); nulo = todas.
     private var colecaoFiltro: String? = null
+    /// Na grade do acervo inteiro: nulo = filmes e séries, senão só um tipo.
+    private var serieFiltro: Boolean? = null
     /// 0 todos, 1 só os já assistidos, 2 só os não assistidos.
     private var vistosFiltro = 0
     private val adaptador = Capas()
@@ -138,6 +148,8 @@ class GradeActivity : TelaComMenu() {
             else -> R.string.vod_filmes
         })
         if (tipo == COLECAO) findViewById<TextView>(R.id.gradeTitulo).text = ColecoesVod.rotulo(colecaoFiltro) ?: "Coleção"
+        if (tipo == TUDO) findViewById<TextView>(R.id.gradeTitulo).setText(R.string.grade_tudo)
+        findViewById<TextView>(R.id.gradeTipo).setOnClickListener { escolherTipo() }
         val colunas = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - 140) / 150)
             .toInt().coerceIn(if (BuildConfig.FLAVOR == "celular") 3 else 4, 8)
         this.colunas = colunas
@@ -184,7 +196,7 @@ class GradeActivity : TelaComMenu() {
         if (tipo == COLECAO) ColecoesVod.rotulo(colecaoFiltro)?.let { findViewById<TextView>(R.id.gradeTitulo).text = it }
         todos = withContext(Dispatchers.Default) {
             when (tipo) {
-                COLECAO -> Vod.entradas(this@GradeActivity).filter { e ->
+                COLECAO, TUDO -> Vod.entradas(this@GradeActivity).filter { e ->
                     val a = e.achado
                     Generos.capa(a.titulo, a.serie) != null
                 }.map { e ->
@@ -232,6 +244,22 @@ class GradeActivity : TelaComMenu() {
             }
         }
         aplicar()
+        // Veio da fileira "Filtrar" do On Demand: o menu do filtro escolhido já aberto.
+        intent.getStringExtra(ABRIR_FILTRO)?.let { qual ->
+            intent.removeExtra(ABRIR_FILTRO)
+            val id = when (qual) {
+                "tipo" -> R.id.gradeTipo
+                "genero" -> R.id.gradeGenero
+                "ano" -> R.id.gradeAno
+                "idade" -> R.id.gradeIdade
+                "nota" -> R.id.gradeNota
+                "pais" -> R.id.gradePais
+                "colecao" -> R.id.gradeColecao
+                "vistos" -> R.id.gradeVistos
+                else -> R.id.gradeOrdem
+            }
+            findViewById<View>(id)?.takeIf { it.visibility == View.VISIBLE }?.let { it.requestFocus(); it.performClick() }
+        }
     }
 
     /** Filmes e séries do acervo com a categoria (anime, dorama, novela, kids) e capa. */
@@ -260,6 +288,7 @@ class GradeActivity : TelaComMenu() {
             }
         }
         colecaoFiltro?.let { c -> lista = lista.filter { ColecoesVod.tem(it.alvo.titulo, it.alvo.serie, c) } }
+        serieFiltro?.let { s -> lista = lista.filter { it.alvo.serie == s } }
         if (vistosFiltro != 0) {
             val assistidos = Progresso.titulosAssistidos(this)
             lista = lista.filter { Progresso.foiAssistido(assistidos, it.alvo.titulo, it.alvo.serie) == (vistosFiltro == 1) }
@@ -305,6 +334,12 @@ class GradeActivity : TelaComMenu() {
     }
 
     private fun atualizarBotoes() {
+        findViewById<TextView>(R.id.gradeTipo).apply {
+            text = getString(R.string.grade_tipo, getString(when (serieFiltro) {
+                null -> R.string.grade_tipo_tudo; false -> R.string.vod_filmes; true -> R.string.vod_series }))
+            Icones.fim(this, R.drawable.ic_dropdown)
+            visibility = if (tipo == TUDO || tipo == COLECAO) View.VISIBLE else View.GONE
+        }
         findViewById<TextView>(R.id.gradeGenero).apply {
             text = getString(R.string.grade_genero, genero.ifEmpty { getString(R.string.vod_todos) })
             Icones.fim(this, R.drawable.ic_dropdown)
@@ -403,6 +438,13 @@ class GradeActivity : TelaComMenu() {
             itens += Painel.Item(f.rotulo, "${f.grupo} · $n", marcado = colecaoFiltro == f.id) { colecaoFiltro = f.id; aplicar() }
         }
         Painel.mostrar(this@GradeActivity, "Coleção", itens)
+    }
+
+    private fun escolherTipo() {
+        val opcoes = listOf<Pair<Boolean?, Int>>(null to R.string.grade_tipo_tudo, false to R.string.vod_filmes, true to R.string.vod_series)
+        Painel.mostrar(this, getString(R.string.grade_tipo, "").trim(' ', ':'), opcoes.map { (s, r) ->
+            Painel.Item(getString(r), marcado = serieFiltro == s) { serieFiltro = s; aplicar() }
+        })
     }
 
     private fun escolherVistos() {

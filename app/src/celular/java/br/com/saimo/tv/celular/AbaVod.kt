@@ -58,7 +58,8 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             Generos.carregar(tela)
             CategoriasVod.carregar(tela)
             // Ano, idade, nota e país dos títulos: os filtros da engrenagem.
-            launch(semDerrubar) { br.com.saimo.tv.InfoDosTitulos.carregar(tela) }
+            br.com.saimo.tv.InfoDosTitulos.carregar(tela)
+            br.com.saimo.tv.ColecoesVod.carregar(tela)
             val lista = mutableListOf<Fileira>()
             val destaques = Destaques.filas(tela)
             // O destaque do topo, como na TV Box: os primeiros títulos em alta, largos.
@@ -68,6 +69,9 @@ internal class AbaVod(private val tela: AppCompatActivity) {
                         titulo = Generos.semAno(i.titulo), detalhe = i.ano.ifBlank { null })
                 }, heroi = true)
             }
+            // Todos os filtros à vista, no alto: cada cartão abre a grade do acervo
+            // inteiro (filmes e séries) com o menu daquele filtro já aberto.
+            lista += Fileira(tela.getString(R.string.ondemand_filtrar), emptyList(), categorias = filtros())
             // As categorias do TV Box (On Demand): cartões coloridos com capas.
             lista += Fileira(tela.getString(R.string.ondemand_categorias), emptyList(), categorias = categorias(destaques))
             // Marvel, DC, Star Wars, Pixar, Netflix, temas: à vista, logo abaixo das categorias.
@@ -112,6 +116,27 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             vazio.visibility = if (semNada) View.VISIBLE else View.GONE
             fileiras.mostrar(lista)
         }
+    }
+
+    private fun filtros(): List<Categoria> {
+        val c = tela
+        val cor = 0xFF8B95A7.toInt()
+        fun rotulo(r: Int) = c.getString(r, "").trim(' ', ':')
+        fun filtro(nome: String, chave: String?, icone: Int = br.com.saimo.tv.R.drawable.ic_filter_list) = Categoria(nome, icone, cor, emptyList()) {
+            if (chave == null) GradeActivity.abrir(c, GradeActivity.TUDO) else GradeActivity.abrirComFiltro(c, GradeActivity.TUDO, chave)
+        }
+        val itens = mutableListOf(filtro(c.getString(R.string.grade_tudo), null), filtro(rotulo(R.string.grade_tipo), "tipo"))
+        if (Generos.todos.isNotEmpty()) itens += filtro(rotulo(R.string.grade_genero), "genero")
+        if (br.com.saimo.tv.InfoDosTitulos.prontos) {
+            itens += filtro(rotulo(R.string.grade_ano), "ano")
+            itens += filtro(rotulo(R.string.grade_idade), "idade")
+            itens += filtro(rotulo(R.string.grade_nota), "nota")
+            itens += filtro("País", "pais")
+        }
+        if (br.com.saimo.tv.ColecoesVod.prontas) itens += filtro(c.getString(R.string.grade_colecao), "colecao")
+        itens += filtro(rotulo(R.string.grade_vistos), "vistos")
+        itens += filtro(rotulo(R.string.grade_ordem), "ordem")
+        return itens
     }
 
     private suspend fun categorias(destaques: List<Destaques.Fila>): List<Categoria> {

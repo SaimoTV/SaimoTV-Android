@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Um filtro na fileira "Filtrar" do topo do On Demand: botão compacto com
+     o nome do filtro. Os outros campos existem só porque o adaptador das
+     fileiras os procura; ficam escondidos. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_margin="6dp"
+    android:background="@drawable/botao_player"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/capaNome"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="20dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="10dp"
+        android:singleLine="true"
+        android:textColor="@color/texto_botao_ficha"
+        android:textSize="16sp" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/capaImagem"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="@null" />
+        <TextView
+            android:id="@+id/capaInicial"
+            android:layout_width="0dp"
+            android:layout_height="0dp" />
+        <ProgressBar
+            android:id="@+id/capaProgresso"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="0dp" />
+    </FrameLayout>
+</FrameLayout>

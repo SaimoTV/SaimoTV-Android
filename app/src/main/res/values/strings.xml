@@ -283,6 +283,13 @@
     <string name="inicio_canal_agora">agora: %1$s</string>
     <string name="grade_dica">OK abre · segure OK para favoritar · esquerda: letras</string>
     <string name="grade_genero">Gênero: %1$s</string>
+    <string name="grade_tudo">Todo o acervo</string>
+    <string name="grade_tipo">Tipo: %1$s</string>
+    <string name="grade_tipo_tudo">Filmes e séries</string>
+    <string name="ondemand_filtrar">Filtrar o acervo</string>
+    <string name="ondemand_filtrar_sobre_tudo">Gênero, ano, idade, nota, país, coleção: filmes e séries de todo o acervo numa grade só.</string>
+    <string name="ondemand_filtrar_sobre_tipo">Gênero, ano, idade, nota, país e coleção, com o acervo inteiro deste tipo.</string>
+    <string name="grade_colecao">Coleção</string>
     <string name="grade_ordem">Ordem: %1$s</string>
     <string name="grade_az">A–Z</string>
     <string name="grade_novos">Mais novos</string>

@@ -72,7 +72,8 @@ object Inicio {
         val aoEscolher: () -> Unit,
     )
 
-    enum class Tipo { CAPA, LARGO, SECAO, EVENTO }
+    /// FILTRO: botões compactos (a fileira "Filtrar" do topo do On Demand).
+    enum class Tipo { CAPA, LARGO, SECAO, EVENTO, FILTRO }
 
     /**
      * O gerente da lista de fileiras: não rola sozinho quando o foco muda.
@@ -115,6 +116,7 @@ object Inicio {
         private val depositoLargos = RecyclerView.RecycledViewPool()
         private val depositoSecoes = RecyclerView.RecycledViewPool()
         private val depositoEventos = RecyclerView.RecycledViewPool()
+        private val depositoFiltros = RecyclerView.RecycledViewPool()
         /// Onde cada fileira estava, para voltar no mesmo lugar.
         private val posicoes = mutableMapOf<String, Int>()
 
@@ -162,6 +164,7 @@ object Inicio {
                 Tipo.LARGO.ordinal -> depositoLargos
                 Tipo.SECAO.ordinal -> depositoSecoes
                 Tipo.EVENTO.ordinal -> depositoEventos
+                Tipo.FILTRO.ordinal -> depositoFiltros
                 else -> depositoCapas
             })
             holder.capas.isFocusable = false
@@ -219,6 +222,7 @@ object Inicio {
                 Tipo.LARGO -> R.layout.item_cartao_largo
                 Tipo.SECAO -> R.layout.item_secao
                 Tipo.EVENTO -> R.layout.item_evento_cartao
+                Tipo.FILTRO -> R.layout.item_filtro
                 else -> R.layout.item_capa
             }
             val holder = Holder(LayoutInflater.from(parent.context).inflate(layout, parent, false))
@@ -266,6 +270,11 @@ object Inicio {
                 setOnClickListener { cartao.aoRemover?.invoke() }
             }
 
+            if (tipo == Tipo.FILTRO) {
+                if (cartao.icone != 0) Icones.inicio(holder.nome, cartao.icone)
+                else Icones.fim(holder.nome, R.drawable.ic_dropdown)
+                return
+            }
             if (tipo == Tipo.SECAO) { secao(holder, cartao); return }
             if (tipo == Tipo.EVENTO) { evento(holder, cartao); return }
 
