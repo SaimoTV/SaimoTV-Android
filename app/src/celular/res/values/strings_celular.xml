@@ -466,6 +466,13 @@ Canal: %2$s</string>
     <string name="celular_cast_motivo_cabecalho">a fonte exige um acesso que só o app consegue fazer</string>
     <string name="celular_cast_motivo_cors">o servidor da fonte bloqueia o Chromecast</string>
     <string name="celular_cast_motivo_fora">a fonte não respondeu</string>
+    <string name="celular_transmitir_para">Transmitir para</string>
+    <string name="celular_transmitir_chromecast">Chromecast ou Google TV</string>
+    <string name="celular_transmitir_procurando">Procurando TVs da rede (DLNA)…</string>
+    <string name="celular_transmitir_nenhuma_dlna">Nenhuma TV DLNA respondeu nesta rede</string>
+    <string name="celular_transmitir_parar_dlna">Parar na TV %s</string>
+    <string name="celular_dlna_abrindo">Abrindo em %s…</string>
+    <string name="celular_dlna_recusou">%s não aceitou este vídeo. Tente outra fonte, o Chromecast ou o Saimo Connect.</string>
     <string name="celular_cast_outra_fonte">Transmitir pela fonte %1$d, que funciona no Chromecast?</string>
     <string name="celular_download_pronto">Download concluído</string>
     <plurals name="celular_baixando_n">

@@ -34,10 +34,60 @@ internal object Chromecast {
 
     fun ligar(context: Context) {
         if (Transmitir.acao != null) return
+        // Sem Google Play Services o Chromecast não existe, mas o DLNA sim.
+        Transmitir.acao = { tela, pedido -> escolher(tela, pedido) }
         val cast = runCatching { CastContext.getSharedInstance(context.applicationContext) }.getOrNull() ?: return
         sessaoContexto = context.applicationContext
         cast.sessionManager.addSessionManagerListener(ouvinte, CastSession::class.java)
-        Transmitir.acao = { tela, pedido -> transmitir(tela, pedido) }
+    }
+
+    /**
+     * "Transmitir para": Chromecast/Google TV (a lista do próprio Android) ou uma
+     * TV DLNA da rede (Samsung, LG, Sony...), achada na hora pelo SSDP.
+     */
+    private fun escolher(tela: Activity, pedido: Transmitir.Pedido) {
+        val itens = mutableListOf<String>()
+        val acoes = mutableListOf<() -> Unit>()
+        val adaptador = android.widget.ArrayAdapter(tela, android.R.layout.simple_list_item_1, itens)
+        var dialogo: android.app.AlertDialog? = null
+        fun montar(tvs: List<Dlna.Aparelho>?) {
+            itens.clear(); acoes.clear()
+            itens += tela.getString(R.string.celular_transmitir_chromecast); acoes += { transmitir(tela, pedido) }
+            Dlna.conectado?.let { a ->
+                itens += tela.getString(R.string.celular_transmitir_parar_dlna, a.nome)
+                acoes += { Thread({ Dlna.parar() }, "dlna-parar").start() }
+            }
+            when {
+                tvs == null -> { itens += tela.getString(R.string.celular_transmitir_procurando); acoes += {} }
+                tvs.isEmpty() -> { itens += tela.getString(R.string.celular_transmitir_nenhuma_dlna); acoes += {} }
+                else -> tvs.forEach { tv -> itens += "TV · ${tv.rotulo}"; acoes += { transmitirDlna(tela, pedido, tv) } }
+            }
+            adaptador.notifyDataSetChanged()
+        }
+        montar(null)
+        dialogo = android.app.AlertDialog.Builder(tela)
+            .setTitle(R.string.celular_transmitir_para)
+            .setAdapter(adaptador) { _, i -> acoes.getOrNull(i)?.invoke() }
+            .setNegativeButton(R.string.celular_fechar, null)
+            .show()
+        Thread({
+            val tvs = runCatching { Dlna.procurar() }.getOrDefault(emptyList())
+            tela.runOnUiThread { if (dialogo?.isShowing == true) montar(tvs) }
+        }, "dlna-procurar").start()
+    }
+
+    private fun transmitirDlna(tela: Activity, pedido: Transmitir.Pedido, tv: Dlna.Aparelho) {
+        Toast.makeText(tela, tela.getString(R.string.celular_dlna_abrindo, tv.nome), Toast.LENGTH_SHORT).show()
+        Thread({
+            // Fonte que só abre com cabeçalho do app: a TV não consegue; tenta as outras do canal.
+            val candidatas = (if (pedido.exigeCabecalho) emptyList() else listOf(pedido.url)) + pedido.alternativas.filter { it != pedido.url }
+            val ok = candidatas.take(3).any { url -> Dlna.tocar(tv, url, pedido.titulo) }
+            tela.runOnUiThread {
+                if (tela.isFinishing) return@runOnUiThread
+                Toast.makeText(tela, if (ok) tela.getString(R.string.celular_cast_enviado, tv.nome)
+                    else tela.getString(R.string.celular_dlna_recusou, tv.nome), Toast.LENGTH_LONG).show()
+            }
+        }, "dlna-tocar").start()
     }
 
     private fun transmitir(tela: Activity, pedido: Transmitir.Pedido) {
