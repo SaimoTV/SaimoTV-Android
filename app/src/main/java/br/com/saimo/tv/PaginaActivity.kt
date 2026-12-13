@@ -333,6 +333,9 @@ open class PaginaActivity : TelaComMenu() {
             botoes += botao("País", "pais")
         }
         if (ColecoesVod.prontas) botoes += botao(getString(R.string.grade_colecao), "colecao")
+        // Origem: as listas e os addons que a pessoa colocou (só quando há algum).
+        if (MinhasListas.todas().any { it.ativa && it.filmes + it.series > 0 } || AddonsStore.temAtivo())
+            botoes += botao(getString(R.string.grade_origem_titulo), "origem")
         botoes += botao(rotulo(R.string.grade_vistos), "vistos")
         botoes += botao(rotulo(R.string.grade_ordem), "ordem")
         return Inicio.Fila(getString(R.string.ondemand_filtrar), botoes, Inicio.Tipo.FILTRO)

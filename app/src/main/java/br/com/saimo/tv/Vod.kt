@@ -121,6 +121,9 @@ object Vod {
     /** O publicado (nulo) e o de cada lista ativa. */
     private fun origens(): List<File?> = listOf<File?>(null) + MinhasListas.acervosAtivos()
 
+    /** "saimo" para o acervo publicado; "lista:<id>" para a pasta "<id>-acervo" de uma lista. */
+    fun chaveDaOrigem(pasta: File?): String = pasta?.let { "lista:" + it.name.removeSuffix("-acervo") } ?: "saimo"
+
     /** Um arquivo de acervo: o publicado (nulo) ou o de uma lista. */
     private suspend fun arquivoDe(context: Context, origem: File?, nome: String, fresco: Boolean = false): String? =
         if (origem == null) { if (BASE == null) null else arquivo(context, nome, fresco) }
@@ -308,7 +311,8 @@ object Vod {
      * milhares de vezes por tecla. Agora acontece uma vez, na primeira busca,
      * e as seguintes só comparam texto.
      */
-    class Entrada(val achado: Achado, val chave: String) {
+    /** [origem]: "saimo" (acervo publicado) ou "lista:<id>" (acervo de uma lista da pessoa). */
+    class Entrada(val achado: Achado, val chave: String, val origem: String = "saimo") {
         val titulo get() = achado.titulo
         val serie get() = achado.serie
     }
@@ -350,10 +354,12 @@ object Vod {
 
     private suspend fun entradasBruto(context: Context): List<Entrada> = withContext(Dispatchers.IO) {
         indice?.let { return@withContext it }
-        val textos = origens().mapNotNull { arquivoDe(context, it, "busca.txt") }
+        // Cada texto com a origem dele: o filtro Origem separa o acervo do Saimo
+        // do de cada lista que a pessoa colocou.
+        val textos = origens().mapNotNull { o -> arquivoDe(context, o, "busca.txt")?.let { chaveDaOrigem(o) to it } }
         if (textos.isEmpty()) return@withContext emptyList()
         val out = ArrayList<Entrada>(50_000)
-        for (linha in textos.asSequence().flatMap { it.lineSequence() }) {
+        for ((origem, texto) in textos) for (linha in texto.lineSequence()) {
             val campos = linha.split("\t")
             if (campos.size < 3 || campos[0].isBlank()) continue
             // Linha sem nome, só com ano (" (2024)"), é defeito do gerador.
@@ -361,7 +367,7 @@ object Vod {
             val ano = campos.getOrNull(3).orEmpty()
             val achado = Achado(campos[0], campos[1] == "s", campos[2], ano)
             val chave = normalizar(Generos.semAno(campos[0]))
-            out += Entrada(achado, chave)
+            out += Entrada(achado, chave, origem)
         }
         indice = out
         out

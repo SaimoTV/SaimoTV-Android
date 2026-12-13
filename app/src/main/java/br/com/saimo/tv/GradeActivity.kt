@@ -90,7 +90,7 @@ class GradeActivity : TelaComMenu() {
         private val ANO = Regex("\\((\\d{4})\\)\\s*$")
     }
 
-    private data class Item(val alvo: Alvo, val chave: String, val ano: Int, val capa: String? = null) {
+    private data class Item(val alvo: Alvo, val chave: String, val ano: Int, val capa: String? = null, val origem: String = "") {
         /// Título em outro alfabeto (grego, cirílico, hindi) normaliza para
         /// vazio: vai para o fim, sob "…", e não para o começo da lista.
         val letra: String = chave.firstOrNull()?.let {
@@ -121,6 +121,10 @@ class GradeActivity : TelaComMenu() {
     private var serieFiltro: Boolean? = null
     /// 0 todos, 1 só os já assistidos, 2 só os não assistidos.
     private var vistosFiltro = 0
+    /// Origem: nulo = tudo; "saimo", "lista:<id>" ou "addon:<id>" (o que a pessoa colocou).
+    private var origemFiltro: String? = null
+    /// O catálogo do addon escolhido em Origem (carregado quando ele é escolhido).
+    private var itensDoAddon: List<Item> = emptyList()
     private val adaptador = Capas()
     private var colunas = 5
     private val adaptadorLetras = Letras()
@@ -167,6 +171,7 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradeVistos).setOnClickListener { escolherVistos() }
         findViewById<TextView>(R.id.gradePais).setOnClickListener { escolherPais() }
         findViewById<TextView>(R.id.gradeColecao).setOnClickListener { escolherColecao() }
+        findViewById<TextView>(R.id.gradeOrigem).setOnClickListener { escolherOrigem() }
         findViewById<TextView>(R.id.gradeOrdem).setOnClickListener {
             val opcoes = mutableListOf(Ordem.NOVOS to R.string.grade_novos, Ordem.AZ to R.string.grade_az)
             if (InfoDosTitulos.prontos) {
@@ -201,7 +206,7 @@ class GradeActivity : TelaComMenu() {
                     Generos.capa(a.titulo, a.serie) != null
                 }.map { e ->
                     val a = e.achado
-                    Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano))
+                    Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano), origem = e.origem)
                 }
                 FILMES, SERIES -> {
                     val entradas = Vod.entradas(this@GradeActivity)
@@ -209,7 +214,7 @@ class GradeActivity : TelaComMenu() {
                         entradas.filter { it.serie == (tipo == SERIES) && Generos.capa(it.achado.titulo, it.achado.serie) != null }
                             .map { e ->
                                 val a = e.achado
-                                Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano))
+                                Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano), origem = e.origem)
                             }
                     } else if (AddonsStore.temAtivo()) {
                         (AddonsService.descobrirTmdbLista(serie = (tipo == SERIES), pagina = 1) +
@@ -255,6 +260,7 @@ class GradeActivity : TelaComMenu() {
                 "nota" -> R.id.gradeNota
                 "pais" -> R.id.gradePais
                 "colecao" -> R.id.gradeColecao
+                "origem" -> R.id.gradeOrigem
                 "vistos" -> R.id.gradeVistos
                 else -> R.id.gradeOrdem
             }
@@ -269,7 +275,7 @@ class GradeActivity : TelaComMenu() {
             CategoriasVod.tem(a.titulo, a.serie, categoria) && Generos.capa(a.titulo, a.serie) != null
         }.map { e ->
             val a = e.achado
-            Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano))
+            Item(Alvo(a.titulo, a.serie, a.letra, a.ano), e.chave, anoDe(a.titulo, a.ano), origem = e.origem)
         }
 
     private fun anoDe(titulo: String, ano: String) =
@@ -286,7 +292,8 @@ class GradeActivity : TelaComMenu() {
     private fun aplicar() {
         atualizarBotoes()
         filtragem?.cancel()
-        val base = todos
+        // Origem = um addon: a grade é o catálogo dele.
+        val base = if (origemFiltro?.startsWith("addon:") == true) itensDoAddon else todos
         val genero = genero; val anos = anos; val idadeMax = idadeMax; val notaMin = notaMin
         val paisFiltro = paisFiltro; val colecaoFiltro = colecaoFiltro; val serieFiltro = serieFiltro
         val vistosFiltro = vistosFiltro; val ordem = ordem; val tipo = tipo
@@ -303,6 +310,9 @@ class GradeActivity : TelaComMenu() {
         colecaoFiltro: String?, serieFiltro: Boolean?, vistosFiltro: Int, ordem: Ordem, tipo: String,
     ): List<Item> {
         var lista = if (genero.isEmpty()) todos else todos.filter { Generos.tem(it.alvo.titulo, it.alvo.serie, genero) }
+        // Origem = Saimo ou uma lista da pessoa: só o que veio de lá.
+        val origem = origemFiltro
+        if (origem != null && !origem.startsWith("addon:")) lista = lista.filter { it.origem == origem }
         if (anos != null || idadeMax != null || notaMin > 0 || paisFiltro != null) {
             lista = lista.filter { item ->
                 val d = InfoDosTitulos.de(item.alvo.titulo, item.alvo.serie)
@@ -406,6 +416,12 @@ class GradeActivity : TelaComMenu() {
             Icones.fim(this, R.drawable.ic_dropdown)
             visibility = if (ColecoesVod.prontas && tipo != FAVORITOS && tipo != EXTRAS) View.VISIBLE else View.GONE
         }
+        findViewById<TextView>(R.id.gradeOrigem).apply {
+            val opcoes = opcoesDeOrigem()
+            text = getString(R.string.grade_origem, opcoes.firstOrNull { it.first == origemFiltro }?.second ?: getString(R.string.grade_origem_tudo))
+            Icones.fim(this, R.drawable.ic_dropdown)
+            visibility = if (opcoes.isNotEmpty() && tipo != FAVORITOS && tipo != EXTRAS) View.VISIBLE else View.GONE
+        }
         findViewById<TextView>(R.id.gradePais).apply {
             text = "País: " + (InfoDosTitulos.paises.firstOrNull { it.first == paisFiltro }?.second ?: getString(R.string.vod_todos))
             Icones.fim(this, R.drawable.ic_dropdown)
@@ -470,6 +486,45 @@ class GradeActivity : TelaComMenu() {
             itens += Painel.Item(f.rotulo, "${f.grupo} · $n", marcado = colecaoFiltro == f.id) { colecaoFiltro = f.id; aplicar() }
         }
         Painel.mostrar(this@GradeActivity, "Coleção", itens)
+    }
+
+    /** As origens que a pessoa pode escolher: Saimo (se ligado), cada lista dela com filmes/séries, cada addon ativo. */
+    private fun opcoesDeOrigem(): List<Pair<String, String>> {
+        val listas = MinhasListas.todas().filter { it.ativa && it.filmes + it.series > 0 }
+        val addons = AddonsStore.ativos()
+        if (listas.isEmpty() && addons.isEmpty()) return emptyList()
+        val out = mutableListOf<Pair<String, String>>()
+        if (Enderecos.filmes != null) out += "saimo" to "Saimo"
+        listas.forEach { out += "lista:${it.id}" to it.nome }
+        addons.forEach { out += "addon:${it.id}" to it.nome }
+        return out
+    }
+
+    private fun escolherOrigem() {
+        val itens = mutableListOf(Painel.Item(getString(R.string.grade_origem_tudo), marcado = origemFiltro == null) { origemFiltro = null; aplicar() })
+        for ((id, nome) in opcoesDeOrigem()) {
+            val detalhe = when {
+                id == "saimo" -> getString(R.string.grade_origem_saimo)
+                id.startsWith("lista:") -> getString(R.string.grade_origem_lista)
+                else -> getString(R.string.grade_origem_addon)
+            }
+            itens += Painel.Item(nome, detalhe, marcado = origemFiltro == id) { escolherOrigem(id) }
+        }
+        Painel.mostrar(this, getString(R.string.grade_origem_titulo), itens)
+    }
+
+    private fun escolherOrigem(id: String) {
+        origemFiltro = id
+        if (!id.startsWith("addon:")) { aplicar(); return }
+        val serie: Boolean? = when (tipo) { FILMES -> false; SERIES, ANIMES, DORAMAS -> true; else -> serieFiltro }
+        itensDoAddon = emptyList()
+        aplicar()
+        lifecycleScope.launch(semDerrubar) {
+            val lista = AddonsService.itensDoAddon(id.removePrefix("addon:"), serie).map { d ->
+                Item(d.paraAlvo(), Vod.normalizar(d.titulo), d.ano.toIntOrNull() ?: 0, d.capa, id)
+            }
+            if (origemFiltro == id) { itensDoAddon = lista; aplicar() }
+        }
     }
 
     private fun escolherTipo() {

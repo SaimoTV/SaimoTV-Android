@@ -526,4 +526,10 @@
     <string name="eventos_filtro_campeonato">Filtrar por campeonato</string>
     <string name="eventos_todos">Todos</string>
     <string name="eventos_nada_no_filtro">Nenhum jogo neste filtro</string>
+    <string name="grade_origem">Origem: %1$s</string>
+    <string name="grade_origem_titulo">Origem</string>
+    <string name="grade_origem_tudo">Tudo</string>
+    <string name="grade_origem_saimo">Acervo do Saimo</string>
+    <string name="grade_origem_lista">Lista que você adicionou</string>
+    <string name="grade_origem_addon">Addon que você instalou</string>
 </resources>

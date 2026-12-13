@@ -134,6 +134,8 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             itens += filtro("País", "pais")
         }
         if (br.com.saimo.tv.ColecoesVod.prontas) itens += filtro(c.getString(R.string.grade_colecao), "colecao")
+        if (br.com.saimo.tv.MinhasListas.todas().any { it.ativa && it.filmes + it.series > 0 } || br.com.saimo.tv.AddonsStore.temAtivo())
+            itens += filtro(c.getString(R.string.grade_origem_titulo), "origem")
         itens += filtro(rotulo(R.string.grade_vistos), "vistos")
         itens += filtro(rotulo(R.string.grade_ordem), "ordem")
         return itens

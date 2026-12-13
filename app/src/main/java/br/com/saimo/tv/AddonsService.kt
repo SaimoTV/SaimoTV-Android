@@ -249,6 +249,34 @@ object AddonsService {
         descobrirTmdb(context, filtroSerie)
     }
 
+    /**
+     * Tudo que os catálogos de um addon mostram (filmes, séries ou os dois),
+     * sem repetir: é a grade do filtro Origem = esse addon.
+     */
+    suspend fun itensDoAddon(addonId: String, serie: Boolean?, maxPorCatalogo: Int = 100): List<ItemDescoberta> =
+        withContext(Dispatchers.IO) {
+            val addon = AddonsStore.ativos().firstOrNull { it.id == addonId } ?: return@withContext emptyList()
+            val transport = runCatching { StremioProtocol.normalizarUrl(addon.transportUrl) }.getOrNull()
+                ?: return@withContext emptyList()
+            val tipos = when (serie) { null -> setOf("movie", "series"); false -> setOf("movie"); true -> setOf("series") }
+            val catalogos = addon.manifesto.catalogs.filter { it.type.lowercase() in tipos && it.aceitaSemFiltros() }.take(12)
+            val listas = coroutineScope {
+                catalogos.map { cat ->
+                    async {
+                        val corpo = withTimeoutOrNull(TIMEOUT_MS) { buscarTexto(transport.resourceUrl("catalog", cat.type, cat.id)) }
+                            ?: return@async emptyList()
+                        val ehSerie = cat.type.equals("series", ignoreCase = true)
+                        StremioProtocol.interpretarCatalogo(corpo).take(maxPorCatalogo).map { item ->
+                            val (tmdbId, imdbId) = IdResolver.extrairIdentidade(item.id)
+                            ItemDescoberta(item.name, ehSerie, item.poster, Regex("\\d{4}").find(item.releaseInfo)?.value.orEmpty(),
+                                item.description, tmdbId, imdbId)
+                        }
+                    }
+                }.awaitAll()
+            }
+            listas.flatten().distinctBy { "${it.serie}|${it.titulo.lowercase()}|${it.ano}" }
+        }
+
     /** Descoberta direta no TMDB (Em alta / Populares) para TV sem lista VOD local. */
     suspend fun descobrirTmdb(
         context: Context,
