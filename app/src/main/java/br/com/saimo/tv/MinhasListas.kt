@@ -178,9 +178,11 @@ object MinhasListas {
      * existente ganha o nome da lista, para o canal certo tocar.
      */
     fun somar(base: List<Channel>, desbloqueado: Boolean): List<Channel> {
-        if (listas.isEmpty()) return base
-        val ativas = garantir().filter { it.lista.ativa }
-        if (ativas.isEmpty()) return base
+        // Canais dos addons de TV (AddonsCanais) entram depois das listas.
+        val doAddon = AddonsCanais.canais()
+        if (listas.isEmpty() && doAddon.isEmpty()) return base
+        val ativas = if (listas.isEmpty()) emptyList() else garantir().filter { it.lista.ativa }
+        if (ativas.isEmpty() && doAddon.isEmpty()) return base
         val usados = HashSet<String>(base.size * 2)
         base.forEach { usados += it.name }
         val fora = ArrayList<Channel>()
@@ -194,6 +196,15 @@ object MinhasListas {
                 usados += nome
                 fora += if (nome == c.name) c else c.copy(name = nome)
             }
+        }
+        for (c in doAddon) {
+            val rotulo = c.categoria ?: "Addon"
+            var nome = c.name
+            if (nome in usados) nome = "$nome ($rotulo)"
+            var n = 2
+            while (nome in usados) nome = "${c.name} ($rotulo) $n".also { n++ }
+            usados += nome
+            fora += if (nome == c.name) c else c.copy(name = nome)
         }
         return base + fora
     }

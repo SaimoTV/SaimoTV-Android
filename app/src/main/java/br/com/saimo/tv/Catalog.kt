@@ -14,9 +14,11 @@ data class Source(
     /// catálogo sabe; senão o app mostra o número dela.
     val nome: String? = null,
     val headers: Map<String, String> = emptyMap(),
+    /// Playlist HLS sem ".m3u8" no endereço (descoberto ao abrir: canal de addon).
+    val hls: Boolean = false,
 ) {
     val isDash: Boolean get() = url.contains(".mpd", ignoreCase = true)
-    val isHls: Boolean get() =
+    val isHls: Boolean get() = hls ||
         url.contains(".m3u8", ignoreCase = true) ||
             url.contains("/api/play/", ignoreCase = true) ||
             url.substringBefore('?').endsWith(".txt", ignoreCase = true)

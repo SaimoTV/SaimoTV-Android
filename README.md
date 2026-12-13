@@ -325,6 +325,14 @@ via YouTube saiu na 2.0 por isso).
 
 ## Motor de torrent (de volta na 3.5.5)
 
+**Canais de addon** (`AddonsCanais.kt`): addon Stremio com catálogo de tipo que não é filme nem série
+(`tv`, `channel`, `events`, `sport`...), como o Fenix TV, entra no Ao vivo (TV Box e celular) como uma lista
+a mais, na categoria com o nome do addon (`Fenix TV`, `Fenix TV · Eventos Ao Vivo`). Até 10 páginas de 100
+por catálogo, recarregadas a cada 20 min. O canal guarda `stremio-canal:<addon>/<tipo>/<id>` e o vídeo só é
+pedido ao addon ao sintonizar (`/stream/...`, os links vencem): link direto toca, link externo (página de
+assinatura) e torrent ficam fora. Endereço sem `.m3u8` que redireciona para a playlist é seguido e marcado
+como HLS (`Source.hls`). Nome repetido ganha "(Fenix TV)". Testado no emulador: Canal Futura do Fenix tocando.
+
 Na 3.3.6 o motor saiu da TV Box (era metade do APK). Na 3.5.5 ele voltou, leve: o `SaimoTorrent` perdeu as bibliotecas em C (SHA em Rust puro, sem TLS) e o `libsaimotorrent.so` ocupa 1,8 MB (arm64) e 1,6 MB (armv7) comprimidos. TV Box ~7,9 MB, celular ~9,3 MB. Fonte torrent de addon sem Debrid toca pelo motor (`MotorTorrent.kt`, servidor em 127.0.0.1); com Debrid, vai pelo Debrid, e se o Debrid não tiver o torrent pronto (fora do cache) toca pelo motor em vez de pular a fonte. Testado no emulador arm64: Sintel com 33 pares, vídeo saindo pelo servidor local.
 
 ## Celular: janelinha (picture-in-picture)

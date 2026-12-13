@@ -540,7 +540,28 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
             handler.removeCallbacks(hideBanner)
             banner.visibility = View.GONE
         }
-        val chosen = channel.sources.getOrNull(sourceIndex) ?: channel.sources.first()
+        var chosen = channel.sources.getOrNull(sourceIndex) ?: channel.sources.first()
+        // Canal de addon: o vídeo é pedido ao addon agora (o link vence rápido).
+        if (AddonsCanais.ehCanal(chosen.url)) {
+            val prontas = AddonsCanais.resolvidas(chosen.url)
+            if (prontas == null) {
+                showStatus(getString(R.string.loading))
+                handler.removeCallbacks(sourceTimeout)
+                val alvo = current
+                val fonte = sourceIndex
+                AddonsCanais.preparar(chosen.url) {
+                    if (current == alvo && ordered.getOrNull(alvo)?.name == channel.name) play(alvo, fonte, apósFalha)
+                }
+                return
+            }
+            if (prontas.isEmpty()) {
+                handler.removeCallbacks(sourceTimeout)
+                avisarQueCaiu(channel)
+                canalForaDoAr(channel)
+                return
+            }
+            chosen = prontas.first()
+        }
         tentativaDesde = android.os.SystemClock.elapsedRealtime()
         tocouAvisado = false
         bannerResolution.text = ""
@@ -1172,7 +1193,13 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         handler.postDelayed(commitTyped, 1_200)
     }
 
+    private var ouvindoAddons = false
+
     private fun reorder() {
+        if (!ouvindoAddons) {
+            ouvindoAddons = true
+            AddonsCanais.aoMudar { runOnUiThread { if (!isFinishing && !isDestroyed) reorder() } }
+        }
         val playing = ordered.getOrNull(current)?.name
         // O que o painel desligou some aqui, antes de a lista chegar à tela:
         // canal sem nenhuma fonte não abriria mesmo.

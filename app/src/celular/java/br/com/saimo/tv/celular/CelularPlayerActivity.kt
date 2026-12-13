@@ -168,8 +168,17 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         aviso.visibility = View.GONE
         carregando.visibility = View.VISIBLE
         handler.removeCallbacks(prazo)
-        val origem = canal.sources.getOrNull(fonte)
+        var origem = canal.sources.getOrNull(fonte)
         if (origem == null) { semSinal(); return }
+        // Canal de addon: o vídeo é pedido ao addon agora (o link vence rápido).
+        if (br.com.saimo.tv.AddonsCanais.ehCanal(origem.url)) {
+            val prontas = br.com.saimo.tv.AddonsCanais.resolvidas(origem.url)
+            if (prontas == null) {
+                br.com.saimo.tv.AddonsCanais.preparar(origem.url) { if (indice == alvo && !isFinishing) tocar(alvo, f) }
+                return
+            }
+            origem = prontas.firstOrNull() ?: run { semSinal(); return }
+        }
         player.setMediaSource(Playback.mediaSource(this, origem))
         player.prepare()
         player.playWhenReady = true
