@@ -209,6 +209,10 @@ object MinhasListas {
         return base + fora
     }
 
+    /** Endereços (a primeira fonte) dos canais de uma lista, para o filtro do Ao vivo. */
+    fun fontesDe(id: String): Set<String> = garantir().firstOrNull { it.lista.id == id }
+        ?.let { l -> (l.canais + l.restritos).mapNotNullTo(HashSet()) { it.sources.firstOrNull()?.url } }.orEmpty()
+
     /** Os canais que o Ao vivo mostra: a lista publicada (se há) mais as listas da pessoa. */
     fun canaisDaTela(): List<Channel> = somar(Unlock.channels(), Unlock.unlocked)
 

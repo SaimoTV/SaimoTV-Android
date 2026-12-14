@@ -47,6 +47,10 @@ tela. Só aceita download `https` de `github.com/<dono>/<repo>/releases/download
 `release-assets.githubusercontent.com`) e, se o `sha256` vier no JSON, recusa o
 arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualização".
 
+## Ao vivo: filtro de lista
+
+- **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Na TV é a primeira pílula da lista de canais; no celular, o botão acima da busca.
+
 ## App de celular nativo (variante `celular`)
 
 O mesmo projeto monta dois apps (`productFlavors` em `app/build.gradle.kts`):

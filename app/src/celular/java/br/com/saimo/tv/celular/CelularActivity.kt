@@ -61,6 +61,7 @@ class CelularActivity : AppCompatActivity() {
     private val prateleira by lazy { PrateleiraEventos(this) }
     private val canais = CanaisAdapter()
     private val pilulas = SecoesAdapter()
+    private lateinit var filtroDeLista: android.widget.TextView
 
     private var todos: List<Channel> = emptyList()
     private var numeros: Map<String, Int> = emptyMap()
@@ -142,8 +143,13 @@ class CelularActivity : AppCompatActivity() {
     }
 
     private fun mostrar() {
-        todos = CanaisDaPessoa.peneirar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
-        numeros = Categorias.ordenarFixo(todos).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+        val semFiltro = CanaisDaPessoa.peneirar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
+        numeros = Categorias.ordenarFixo(semFiltro).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+        todos = br.com.saimo.tv.FiltroDeLista.aplicar(this, semFiltro)
+        val rotulo = br.com.saimo.tv.FiltroDeLista.rotulo(this, semFiltro)
+        filtroDeLista.visibility = if (rotulo == null) View.GONE else View.VISIBLE
+        filtroDeLista.text = rotulo
+        filtroDeLista.setOnClickListener { br.com.saimo.tv.FiltroDeLista.escolher(this, semFiltro) { mostrar() } }
         val semLista = todos.isEmpty() && Enderecos.canais == null && MinhasListas.todas().isEmpty()
         vazio.visibility = if (semLista) View.VISIBLE else View.GONE
         val nomes = buildList {
@@ -222,6 +228,16 @@ class CelularActivity : AppCompatActivity() {
             startActivity(Intent(this, AjustesActivity::class.java))
         })
         raiz.addView(topo)
+
+        // "Lista: Todas" — só aparece com mais de uma lista.
+        filtroDeLista = Ui.texto(this, 14f, negrito = true).apply {
+            background = Ui.fundo(Ui.CARTAO, 14f, context)
+            setPadding(Ui.dp(context, 16f), Ui.dp(context, 8f), Ui.dp(context, 16f), Ui.dp(context, 8f))
+            visibility = View.GONE
+            Ui.tocavel(this)
+        }
+        raiz.addView(filtroDeLista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(Ui.dp(this@CelularActivity, 16f), 0, 0, Ui.dp(this@CelularActivity, 8f)) })
 
         busca = EditText(this).apply {
             hint = getString(R.string.celular_buscar_canal)
@@ -377,7 +393,8 @@ class CelularActivity : AppCompatActivity() {
         abaAtual = i
         conteudo.removeAllViews()
         val vista = when (i) {
-            0 -> abaTv
+            // Lista adicionada ou tirada na aba Mais aparece ao voltar para cá.
+            0 -> abaTv.also { if (!primeiraVez) mostrar() }
             1 -> abaOnDemand.vista.also { abaOnDemand.aoAbrir() }
             2 -> abaDownloads.vista.also { abaDownloads.aoAbrir() }
             3 -> abaFavoritos.vista.also { abaFavoritos.aoAbrir() }

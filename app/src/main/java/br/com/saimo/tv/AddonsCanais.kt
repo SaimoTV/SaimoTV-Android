@@ -60,6 +60,11 @@ object AddonsCanais {
         return saida
     }
 
+    /** Endereços dos canais de um addon, para o filtro do Ao vivo. */
+    fun fontesDe(a: AddonsStore.AddonInstalado): Set<String> = synchronized(lock) {
+        porAddon[chave(a)]?.canais?.mapNotNullTo(HashSet()) { it.sources.firstOrNull()?.url }.orEmpty()
+    }
+
     /** Busca de novo os catálogos de canais (em segundo plano) e avisa quem mostra a lista. */
     fun carregar(forcar: Boolean = false) {
         if (carregando) return

@@ -532,4 +532,8 @@
     <string name="grade_origem_saimo">Acervo do Saimo</string>
     <string name="grade_origem_lista">Lista que você adicionou</string>
     <string name="grade_origem_addon">Addon que você instalou</string>
+    <string name="filtro_lista_todas">Todas</string>
+    <string name="filtro_lista_principal">Lista principal</string>
+    <string name="filtro_lista_rotulo">Lista: %1$s</string>
+    <string name="filtro_lista_titulo">Canais de qual lista?</string>
 </resources>

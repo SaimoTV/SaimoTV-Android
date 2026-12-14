@@ -108,7 +108,7 @@ class GuideActivity : TelaComMenu() {
         // A mesma lista e a mesma numeração do Ao vivo: sem os canais que o
         // painel desligou, e com o número fixo de cada canal. Antes a grade
         // numerava pela posição e o UFC Fight Pass era 328 num e 340 no outro.
-        channels = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela()))
+        channels = FiltroDeLista.aplicar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
         val numeros = Categorias.ordenarFixo(channels).mapIndexed { i, c -> c.name to i + 1 }.toMap()
         val startAt = intent.getStringExtra(EXTRA_CHANNEL)
             ?.let { name -> channels.indexOfFirst { it.name == name } }

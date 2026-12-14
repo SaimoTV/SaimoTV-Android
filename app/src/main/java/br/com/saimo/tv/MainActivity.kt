@@ -1194,6 +1194,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private var ouvindoAddons = false
+    private var semFiltro: List<Channel> = emptyList()
 
     private fun reorder() {
         if (!ouvindoAddons) {
@@ -1204,8 +1205,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         // O que o painel desligou some aqui, antes de a lista chegar à tela:
         // canal sem nenhuma fonte não abriria mesmo.
         if (!isModoRadio) {
-            ordered = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.somar(Unlock.channels(), Unlock.unlocked)))
-            numeros = Categorias.ordenarFixo(ordered).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+            semFiltro = FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.somar(Unlock.channels(), Unlock.unlocked)))
+            // Os números são os da lista inteira: o filtro não troca o número do canal.
+            numeros = Categorias.ordenarFixo(semFiltro).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+            ordered = FiltroDeLista.aplicar(this, semFiltro)
         }
         adapter.numero = { numeroDe(it) }
         val found = ordered.indexOfFirst { it.name == playing }
@@ -1292,6 +1295,21 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val caixa = findViewById<android.widget.LinearLayout>(R.id.listSecoesItens)
         caixa.removeAllViews()
         val d = resources.displayMetrics.density
+        // Primeira pílula: de qual lista vêm os canais.
+        if (!isModoRadio) FiltroDeLista.rotulo(this, semFiltro)?.let { rotulo ->
+            caixa.addView(TextView(this).apply {
+                text = rotulo
+                textSize = 15f
+                setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
+                setBackgroundResource(R.drawable.botao_player)
+                isFocusable = true
+                setPadding((14 * d).toInt(), (6 * d).toInt(), (14 * d).toInt(), (6 * d).toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }
+                setOnClickListener { FiltroDeLista.escolher(this@MainActivity, semFiltro) { reorder(); focusRow(current) } }
+            })
+        }
         val secoes = ordered.map { Categorias.secao(it) }.distinct()
         for (secao in secoes) {
             caixa.addView(TextView(this).apply {
