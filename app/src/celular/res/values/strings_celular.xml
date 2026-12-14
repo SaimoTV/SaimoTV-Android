@@ -480,4 +480,5 @@ Canal: %2$s</string>
         <item quantity="other">Baixando %d títulos</item>
     </plurals>
     <string name="celular_ep_curto">E%1$d</string>
+    <string name="celular_connect_vega_espera">O Fire TV não ligou. Abra o Saimo no Fire TV (mesmo Wi-Fi): ele acha o celular sozinho.</string>
 </resources>

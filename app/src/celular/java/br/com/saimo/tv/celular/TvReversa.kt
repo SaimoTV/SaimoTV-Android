@@ -39,21 +39,34 @@ internal object TvReversa {
     private const val APP_SAMSUNG = "SaimoTV001.SaimoTV"
     private const val PREFS = "connect_reverso"
 
-    enum class Marca { LG, SAMSUNG }
+    /** VEGA: Fire TV novo (Vega OS). Ele mesmo procura o celular na rede e liga; não há como abrir o app nele daqui. */
+    enum class Marca { LG, SAMSUNG, VEGA }
+
+    /** Fire TV (Vega) que ligou sozinho na porta do celular e disse quem é (tvhello). */
+    @Volatile var aoChegarVega: ((Conexao, JSONObject) -> Unit)? = null
+    @Volatile private var salao = false
 
     /** Uma TV ligada na porta do celular. */
     class Conexao(val ip: String) : ConnectCliente.Canal {
         @Volatile var socket: Socket? = null
         @Volatile var aberta = false
         @Volatile var fechada = false
+        /** Veio sozinha (Fire TV Vega), sem o celular ter mandado abrir. */
+        @Volatile var daSala = false
+        /** O tvhello que a TV mandou (nome, id, plataforma). */
+        @Volatile var apresentacao: JSONObject? = null
         var aoAbrir: (() -> Unit)? = null
         var aoMensagem: ((String) -> Unit)? = null
         var aoFechar: (() -> Unit)? = null
 
+        /** Escrita fora da thread principal (o Android derruba rede nela) e em ordem. */
+        private val escritor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
         override fun enviar(texto: String): Boolean {
             val s = socket ?: return false
-            if (!aberta) return false
-            return runCatching { synchronized(this) { escreverQuadro(s.getOutputStream(), 0x1, texto.toByteArray()) }; true }.getOrDefault(false)
+            if (!aberta || fechada) return false
+            escritor.execute { runCatching { synchronized(this) { escreverQuadro(s.getOutputStream(), 0x1, texto.toByteArray()) } } }
+            return true
         }
 
         override fun fechar() {
@@ -102,7 +115,13 @@ internal object TvReversa {
         private fun mensagem(texto: String) {
             // A TV se apresenta primeiro (tvhello); só então o Connect manda o hello dele.
             if (!aberta) {
-                if (runCatching { JSONObject(texto).optString("t") }.getOrNull() == "tvhello") { aberta = true; aoAbrir?.invoke(); return }
+                val j = runCatching { JSONObject(texto) }.getOrNull()
+                if (j?.optString("t") == "tvhello") {
+                    aberta = true
+                    apresentacao = j
+                    if (daSala && aoAbrir == null) aoChegarVega?.invoke(this, j) else aoAbrir?.invoke()
+                    return
+                }
             }
             aoMensagem?.invoke(texto)
         }
@@ -155,9 +174,9 @@ internal object TvReversa {
             o.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n{\"app\":\"saimo-celular\"}".toByteArray())
             c.close(); return@runCatching
         }
-        // Só entra a TV que este celular mandou abrir.
+        // Entra a TV que este celular mandou abrir ou, com a sala aberta, um Fire TV (Vega) que achou o celular.
         val ip = c.inetAddress.hostAddress?.removePrefix("::ffff:").orEmpty()
-        val alvo = esperando[ip] ?: run { c.close(); return@runCatching }
+        val alvo = esperando[ip]?.takeIf { !it.fechada } ?: if (salao) Conexao(ip).also { it.daSala = true; esperando[ip] = it } else run { c.close(); return@runCatching }
         val aceite = Base64.encodeToString(MessageDigest.getInstance("SHA-1").digest((chave + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()), Base64.NO_WRAP)
         o.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $aceite\r\n\r\n".toByteArray())
         o.flush()
@@ -169,6 +188,14 @@ internal object TvReversa {
         esperando.clear()
         runCatching { servidor?.close() }
         servidor = null
+        // O Fire TV (Vega) procura o celular a qualquer hora: a porta volta a ficar aberta para ele.
+        if (salao) garantirServidor()
+    }
+
+    /** Deixa a 8999 aberta para o Fire TV (Vega) achar o celular e ligar sozinho. */
+    fun abrirSalao() {
+        salao = true
+        garantirServidor()
     }
 
     // ---------- abrir o Saimo na TV ----------
@@ -183,7 +210,8 @@ internal object TvReversa {
         val conexao = Conexao(tvIp)
         esperando[tvIp] = conexao
         val endereco = "$ipDoCelular:$PORTA"
-        Thread({
+        // Fire TV (Vega): não dá para abrir o app nele daqui; ele mesmo acha o celular e liga.
+        if (marca != Marca.VEGA) Thread({
             runCatching { if (marca == Marca.LG) abrirNaLg(c, tvIp, endereco) else abrirNaSamsung(c, tvIp, endereco) }
                 .onFailure { aoFalhar(it.message ?: "erro") }
         }, "saimo-abrir-tv").apply { isDaemon = true; start() }

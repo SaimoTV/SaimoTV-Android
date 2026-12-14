@@ -325,6 +325,11 @@ via YouTube saiu na 2.0 por isso).
 
 ## Motor de torrent (de volta na 3.5.5)
 
+**Connect com Fire TV novo (Vega)**: o celular deixa a 8999 sempre aberta (`TvReversa.abrirSalao`); o Saimo do Fire
+TV acha o celular na rede e liga sozinho (`tvhello` com `plataforma: vega`), aparece na lista de TVs como "Fire TV"
+(`Marca.VEGA`, sem abrir app nela) e conecta ao tocar (ou sozinho, se for a última TV). A escrita da conexão
+reversa saiu da thread principal (o Android derrubava o envio feito por ela).
+
 **Canais de addon** (`AddonsCanais.kt`): addon Stremio com catálogo de tipo que não é filme nem série
 (`tv`, `channel`, `events`, `sport`...), como o Fenix TV, entra no Ao vivo (TV Box e celular) como uma lista
 a mais, na categoria com o nome do addon (`Fenix TV`, `Fenix TV · Eventos Ao Vivo`). Até 10 páginas de 100

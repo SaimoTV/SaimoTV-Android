@@ -91,6 +91,8 @@ internal object ConnectCliente {
     @Volatile var estado: JSONObject? = null; private set
     @Volatile var procurando = false; private set
     val encontradas = linkedMapOf<String, Tv>()
+    /** Fire TV (Vega) já ligados na porta do celular, esperando a escolha. */
+    private val prontasVega = java.util.concurrent.ConcurrentHashMap<String, TvReversa.Conexao>()
     /** Uma TV nova pede a escolha do que sincronizar. */
     @Volatile var perguntarSincronia: Tv? = null; private set
 
@@ -106,6 +108,20 @@ internal object ConnectCliente {
         br.com.saimo.tv.Connect.aoMudarLocal = {
             if (conectado && escolha()?.alguma == true) { principal.removeCallbacks(mandarDepois); principal.postDelayed(mandarDepois, 5000) }
         }
+        // Fire TV (Vega): a porta fica aberta; quando ele acha o celular e liga, aparece na lista
+        // (e, se for a última TV usada, conecta sozinho).
+        TvReversa.aoChegarVega = { c, j ->
+            val info = j.optJSONObject("tv")
+            val id = info?.optString("id")?.takeIf { it.isNotBlank() } ?: "vega-${c.ip}"
+            val t = Tv(id, info?.optString("name")?.takeIf { it.isNotBlank() } ?: "Fire TV", c.ip, marca = TvReversa.Marca.VEGA)
+            encontradas[t.id] = t
+            prontasVega[c.ip] = c
+            avisar()
+            val ultima = runCatching { JSONObject(prefs().getString("ultima", null) ?: "") }.getOrNull()
+            val ehAUltima = ultima?.optString("id") == t.id || (ultima?.optString("marca") == "VEGA" && ultima.optString("ip") == c.ip)
+            if (canal == null && (ehAUltima || (querConectado && tv?.ip == c.ip))) principal.post { conectar(t) }
+        }
+        TvReversa.abrirSalao()
         // A última TV volta sozinha ao abrir o app.
         prefs().getString("ultima", null)?.let { j -> runCatching { JSONObject(j) }.getOrNull()?.let {
             val t = Tv(it.getString("id"), it.getString("nome"), it.getString("ip"),
@@ -208,6 +224,27 @@ internal object ConnectCliente {
         situacao = Situacao.CONECTANDO
         avisar()
         val ola = { enviar(JSONObject().put("t", "hello").put("cid", cid).put("name", nomeDoCelular).apply { pin?.let { put("pin", it) } }); repeat(6) { i -> principal.postDelayed({ ping() }, 150L * i) } }
+        if (alvo.marca == TvReversa.Marca.VEGA) {
+            // O Fire TV já está ligado na porta (ou vai ligar quando o Saimo abrir nele).
+            val pronta = prontasVega[alvo.ip]?.takeIf { it.aberta && !it.fechada }
+            if (pronta == null) {
+                Log.i("SaimoTV", "connect vega: ${alvo.ip} ainda não ligou (${prontasVega.keys})")
+                // Ainda não ligou: espera ele achar o celular (o Saimo do Fire TV procura a cada minuto).
+                situacao = Situacao.CONECTANDO
+                avisar()
+                principal.postDelayed({
+                    if (canal == null && querConectado && tv?.ip == alvo.ip) falhar(app.getString(R.string.celular_connect_vega_espera))
+                }, 75_000)
+                return
+            }
+            Log.i("SaimoTV", "connect vega: usando a conexão pronta de ${alvo.ip}")
+            prontasVega.remove(alvo.ip)
+            pronta.aoMensagem = { t -> if (canal === pronta) runCatching { tratar(JSONObject(t), alvo) } }
+            pronta.aoFechar = { if (canal === pronta) caiu() }
+            canal = pronta
+            ola()
+            return
+        }
         if (alvo.marca != null) {
             val ip = ipDoCelular() ?: return falhar(app.getString(R.string.celular_connect_sem_wifi))
             lateinit var c: TvReversa.Conexao
@@ -394,10 +431,13 @@ internal object ConnectCliente {
         val e = escolha() ?: return
         if (!e.alguma) return
         escopo.launch(semDerrubar) {
-            val pacote = SincroniaConnect.pacote(app)
-            SincroniaConnect.anexarAddonsEDebrid(pacote, AddonsStore.exportarJsonArray(),
-                DebridStore.sincronizarConnectAtivo(), if (DebridStore.sincronizarConnectAtivo()) DebridStore.exportarJson(true) else null)
-            enviar(filtrar(pacote, e).put("t", "dados"))
+            runCatching {
+                val pacote = SincroniaConnect.pacote(app)
+                SincroniaConnect.anexarAddonsEDebrid(pacote, AddonsStore.exportarJsonArray(),
+                    DebridStore.sincronizarConnectAtivo(), if (DebridStore.sincronizarConnectAtivo()) DebridStore.exportarJson(true) else null)
+                val ok = enviar(filtrar(pacote, e).put("t", "dados"))
+                Log.i("SaimoTV", "connect: dados enviados=$ok")
+            }.onFailure { Log.w("SaimoTV", "connect: pacote de dados", it) }
         }
     }
 

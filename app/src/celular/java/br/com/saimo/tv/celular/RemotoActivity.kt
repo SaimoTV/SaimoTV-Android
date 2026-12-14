@@ -274,7 +274,7 @@ class RemotoActivity : AppCompatActivity(), ConnectCliente.Ouvinte {
                     orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0)
                     addView(texto(15f, negrito = true).apply { text = getString(R.string.celular_connect_conectando_a, ConnectCliente.tv?.nome ?: "TV") })
                     addView(texto(12f, Ui.SECUNDARIO).apply {
-                        text = getString(if (ConnectCliente.tv?.marca != null) R.string.celular_connect_abrindo_na_tv else R.string.celular_connect_estabelecendo)
+                        text = getString(if (ConnectCliente.tv?.marca.let { it != null && it != TvReversa.Marca.VEGA }) R.string.celular_connect_abrindo_na_tv else R.string.celular_connect_estabelecendo)
                     })
                 })
             })
@@ -303,7 +303,7 @@ class RemotoActivity : AppCompatActivity(), ConnectCliente.Ouvinte {
                     addView(texto(16f, negrito = true).apply { text = tv.nome; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
                     addView(texto(12f, Ui.SECUNDARIO).apply {
                         text = listOfNotNull("IP: " + tv.ip, tv.versao.ifBlank { null }?.let { "v$it" },
-                            tv.marca?.let { getString(R.string.celular_connect_marca_abre) }).joinToString(" · ")
+                            tv.marca?.takeIf { it != TvReversa.Marca.VEGA }?.let { getString(R.string.celular_connect_marca_abre) }).joinToString(" · ")
                         setPadding(0, dp(3), 0, 0)
                     })
                 }, LinearLayout.LayoutParams(0, -2, 1f))
