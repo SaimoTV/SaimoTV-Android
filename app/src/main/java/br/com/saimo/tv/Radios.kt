@@ -62,7 +62,7 @@ object Radios {
     /** O que já está no aparelho: a última lista baixada. Rápido, sem rede. */
     fun locais(context: Context): List<Radio> {
         val arquivo = File(context.filesDir, ARQUIVO)
-        return runCatching { arquivo.takeIf { it.exists() }?.readText() }.getOrNull()
+        return runCatching { arquivo.takeIf { it.exists() }?.let { Cofre.ler(it) } }.getOrNull()
             ?.let { ler(it) }.orEmpty()
     }
 
@@ -80,7 +80,7 @@ object Radios {
             Playback.client.newCall(pedido).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
         }.getOrNull() ?: return@withContext null
         val lista = ler(texto).takeIf { it.size >= 10 } ?: return@withContext null
-        runCatching { File(context.filesDir, ARQUIVO).writeText(texto) }
+        runCatching { Cofre.gravar(File(context.filesDir, ARQUIVO), texto) }
         lista
     }
 

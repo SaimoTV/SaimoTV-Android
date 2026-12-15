@@ -53,7 +53,7 @@ object Remote {
     }
 
     private fun ler(context: Context, nome: String): List<Channel> {
-        val text = runCatching { File(context.filesDir, nome).readText() }.getOrNull()
+        val text = runCatching { Cofre.ler(File(context.filesDir, nome)) }.getOrNull()
             ?: return emptyList()
         return parse(text)
     }
@@ -150,7 +150,7 @@ object Remote {
 
         val parsed = parse(text)
         if (parsed.isEmpty()) return emptyList()
-        runCatching { arquivo.writeText(text) }
+        runCatching { Cofre.gravar(arquivo, text) }
         return parsed
     }
 

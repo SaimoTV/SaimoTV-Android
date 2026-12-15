@@ -177,6 +177,8 @@ object Playback {
             .sslSocketFactory(Confianca.fabrica, Confianca.gerente)
             .dns(NomeValido.dns(Resolvedor(doh)))
             .addInterceptor(NomeValido.interceptor)
+            // Listas cifradas do endereço escolhido (ver Cofre).
+            .addInterceptor(Cofre.interceptor)
             .followRedirects(true)
             .followSslRedirects(true)
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)

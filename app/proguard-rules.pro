@@ -15,3 +15,6 @@
 
 # Celular: as rotas do app de celular são carregadas por nome (Rotas.iniciar).
 -keep class br.com.saimo.tv.celular.RotasDoCelular { public static ** INSTANCE; }
+
+# Cofre: os nomes JNI precisam ficar como estão no cofre.c.
+-keep class br.com.saimo.tv.Chave { native <methods>; }

@@ -129,11 +129,11 @@ object Generos {
         if (prontos) return@withContext
         val local = arquivoLocal(context)
         if (local.exists() && local.length() > 0) {
-            runCatching { local.bufferedReader().useLines { montar(it) } }
+            runCatching { montar(Cofre.ler(local).lineSequence()) }
             if (velho(local)) baixarDepois(context)
             if (prontos) return@withContext
         }
-        if (baixar(context)) runCatching { local.bufferedReader().useLines { montar(it) } }
+        if (baixar(context)) runCatching { montar(Cofre.ler(local).lineSequence()) }
         // Sem acervo publicado: só as capas e grupos das listas do usuário.
         if (!prontos && MinhasListas.acervosAtivos().isNotEmpty()) runCatching { montar(emptySequence()) }
     }
@@ -206,7 +206,7 @@ object Generos {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (baixar(context)) {
-                    runCatching { arquivoLocal(context).bufferedReader().useLines { montar(it) } }
+                    runCatching { montar(Cofre.ler(arquivoLocal(context)).lineSequence()) }
                 }
             } finally {
                 baixando = false
@@ -252,9 +252,10 @@ object Generos {
         Playback.client.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) return@use false
             val destino = arquivoLocal(context)
-            val temporario = File(destino.path + ".novo")
-            r.body!!.byteStream().use { entrada -> temporario.outputStream().use { entrada.copyTo(it) } }
-            temporario.length() > 0 && temporario.renameTo(destino)
+            val bytes = r.body!!.bytes()
+            if (bytes.isEmpty()) return@use false
+            Cofre.gravar(destino, bytes)
+            true
         }
     }.getOrDefault(false)
 }

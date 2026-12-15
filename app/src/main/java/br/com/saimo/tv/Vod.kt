@@ -113,7 +113,7 @@ object Vod {
      * quebrado. Guardar a versão junto e limpar a pasta quando ela muda evita
      * que o formato velho envenene o novo.
      */
-    private const val VERSAO_CACHE = "4"
+    private const val VERSAO_CACHE = "5"
 
     /** Há filmes e séries: o acervo publicado ou o de alguma lista do usuário. */
     fun temAcervo(): Boolean = BASE != null || MinhasListas.acervosAtivos().isNotEmpty()
@@ -188,7 +188,7 @@ object Vod {
     private suspend fun indiceAtual(context: Context): String? = withContext(Dispatchers.IO) {
         baixar(context, "indice.txt") ?: run {
             val local = File(File(context.filesDir, "vod"), "indice.txt")
-            if (local.exists() && local.length() > 0) local.readText() else null
+            if (local.exists() && local.length() > 0) runCatching { Cofre.ler(local) }.getOrNull() else null
         }
     }
 
@@ -617,9 +617,9 @@ object Vod {
             val local = local(context, nome)
             if (!fresco && local.exists() && local.length() > 0) {
                 if (System.currentTimeMillis() - local.lastModified() > VALIDADE_MS) conferirDepois(context, nome)
-                return@withContext runCatching { local.readText() }.getOrNull()
+                return@withContext runCatching { Cofre.ler(local) }.getOrNull()
             }
-            baixar(context, nome) ?: runCatching { if (local.exists()) local.readText() else null }.getOrNull()
+            baixar(context, nome) ?: runCatching { if (local.exists()) Cofre.ler(local) else null }.getOrNull()
         }
 
     private fun conferirDepois(context: Context, nome: String) {
@@ -648,7 +648,7 @@ object Vod {
             Playback.client.newCall(request).execute().use { resposta ->
                 if (resposta.code == 304) {
                     local.setLastModified(System.currentTimeMillis())
-                    return runCatching { local.readText() }.getOrNull()
+                    return runCatching { Cofre.ler(local) }.getOrNull()
                 }
                 if (!resposta.isSuccessful) return null
                 resposta.header("ETag")?.let { runCatching { etag.writeText(it) } }
@@ -656,7 +656,7 @@ object Vod {
             }
         }.getOrNull() ?: return null
 
-        runCatching { local.writeText(texto) }
+        runCatching { Cofre.gravar(local, texto) }
         // O índice de busca montado em memória é do arquivo antigo.
         if (nome == "busca.txt") { indice = null; porTitulo = null }
         return texto

@@ -117,8 +117,8 @@ object Destaques {
     suspend fun novidades(context: Context): List<Fila>? = withContext(Dispatchers.IO) {
         val local = File(File(context.filesDir, "vod").apply { mkdirs() }, ARQUIVO)
         val baixado = baixar() ?: return@withContext null
-        val antes = runCatching { if (local.exists()) local.readText() else null }.getOrNull()
-        runCatching { local.writeText(baixado) }
+        val antes = runCatching { if (local.exists()) Cofre.ler(local) else null }.getOrNull()
+        runCatching { Cofre.gravar(local, baixado) }
         if (antes == baixado) return@withContext null
         lidas = null
         filas(context)
@@ -140,7 +140,7 @@ object Destaques {
         val local = File(pasta, ARQUIVO)
         // Já há uma cópia: abre com ela na hora (qualquer idade); a tela confere
         // a novidade por trás (novidades) e troca se mudou.
-        if (local.exists() && local.length() > 0) return runCatching { local.readText() }.getOrNull()
+        if (local.exists() && local.length() > 0) return runCatching { Cofre.ler(local) }.getOrNull()
 
         val baixado = runCatching {
             val base = Vod.BASE ?: return@runCatching null
@@ -154,10 +154,10 @@ object Destaques {
         }.getOrNull()
 
         if (baixado != null && baixado.isNotBlank()) {
-            runCatching { local.writeText(baixado) }
+            runCatching { Cofre.gravar(local, baixado) }
             return baixado
         }
         // Rede fora: o que está em disco, mesmo vencido, é melhor que nada.
-        return runCatching { if (local.exists()) local.readText() else null }.getOrNull()
+        return runCatching { if (local.exists()) Cofre.ler(local) else null }.getOrNull()
     }
 }

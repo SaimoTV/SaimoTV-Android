@@ -8,3 +8,4 @@ keystore.properties
 .kotlin/
 keystore-celular.properties
 keystore-play.properties
+app/.cxx/

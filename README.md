@@ -47,6 +47,10 @@ tela. Só aceita download `https` de `github.com/<dono>/<repo>/releases/download
 `release-assets.githubusercontent.com`) e, se o `sha256` vier no JSON, recusa o
 arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualização".
 
+## Listas cifradas
+
+Endereço de listas que publica `c/k` é lido cifrado (AES-256-GCM), e a cópia no aparelho também fica cifrada (`Cofre.kt`). O build precisa de `../chaves/listas.json` (ou `SAIMO_CHAVES_LISTAS`), fora do Git: a chave entra em código nativo (`src/main/cpp`). Formato e limites: `SaimoCatalogos/docs/listas-cifradas.md`.
+
 ## Ao vivo: filtro de lista
 
 - **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Na TV é a primeira pílula da lista de canais; no celular, o botão acima da busca.

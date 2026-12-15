@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -31,6 +32,42 @@ val chavePlay = Properties().apply {
     if (arquivo.exists()) arquivo.inputStream().use { load(it) }
 }
 
+/**
+ * Chave das listas cifradas, fora do Git (../chaves/listas.json, ou o caminho em
+ * SAIMO_CHAVES_LISTAS). Sem ela o app não compila: ninguém monta, só com o
+ * código, um app que abra as listas. Vira um cabeçalho C com a chave partida em
+ * três, compilado em libsaimocofre.so.
+ */
+val chavesDir = layout.buildDirectory.dir("chaves-listas").get().asFile
+run {
+    val arquivo = System.getenv("SAIMO_CHAVES_LISTAS")?.let { file(it) } ?: rootProject.file("../chaves/listas.json")
+    if (!arquivo.exists()) throw GradleException("Sem a chave das listas: $arquivo (ver SaimoCatalogos/docs/listas-cifradas.md)")
+    @Suppress("UNCHECKED_CAST")
+    val apps = (groovy.json.JsonSlurper().parse(arquivo) as Map<String, Any>)["apps"] as Map<String, Map<String, String>>
+    fun hex(b: ByteArray) = b.joinToString(",") { "0x%02x".format(it.toInt() and 255) }
+    val cabecalho = StringBuilder()
+    for (app in listOf("tvbox", "celular")) {
+        val dado = apps[app] ?: throw GradleException("Sem a chave do app $app em $arquivo")
+        val chave = dado.getValue("chave").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        // Partes derivadas da própria chave: mesmo arquivo, mesmo binário.
+        fun parte(nome: String) = MessageDigest.getInstance("SHA-256").digest(chave + nome.toByteArray())
+        val a = parte("a")
+        val b = parte("b")
+        val c = ByteArray(32) { i ->
+            val v = b[(i * 7 + 3) % 32].toInt() and 255
+            (chave[i].toInt() xor a[31 - i].toInt() xor (((v shl 3) or (v ushr 5)) and 255)).toByte()
+        }
+        val nome = app.uppercase()
+        cabecalho.append("static const unsigned char ${nome}_A[32]={${hex(a)}};\n")
+        cabecalho.append("static const unsigned char ${nome}_B[32]={${hex(b)}};\n")
+        cabecalho.append("static const unsigned char ${nome}_C[32]={${hex(c)}};\n")
+        cabecalho.append("#define ${nome}_ID \"${dado.getValue("id")}\"\n")
+    }
+    chavesDir.mkdirs()
+    val destino = chavesDir.resolve("saimo_chaves.h")
+    if (!destino.exists() || destino.readText() != cabecalho.toString()) destino.writeText(cabecalho.toString())
+}
+
 android {
     namespace = "br.com.saimo.tv"
     compileSdk {
@@ -49,6 +86,15 @@ android {
         buildConfigField("boolean", "LOJA", "false")
         versionCode = 30517
         versionName = "3.5.17"
+        externalNativeBuild { cmake { arguments("-DSAIMO_CHAVES_DIR=${chavesDir.invariantSeparatorsPath}") } }
+    }
+
+    ndkVersion = "27.1.12297006"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {
@@ -97,6 +143,7 @@ android {
         }
         create("celular") {
             dimension = "aparelho"
+            externalNativeBuild { cmake { cFlags("-DSAIMO_APP_CELULAR") } }
             applicationId = "com.saimo.tv"
             // A Proteção Automática da Google Play exige Android 7 (24) ou mais novo.
             minSdk = 24

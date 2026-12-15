@@ -146,6 +146,7 @@ object Enderecos {
 
     /** O endereço responde 200 para o arquivo de prova (catalogo.txt / indice.txt)? */
     suspend fun testar(base: String, arquivo: String): Boolean = withContext(Dispatchers.IO) {
+        Cofre.candidata(base)
         runCatching {
             val cliente = Playback.client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
             val pedido = Request.Builder().url(base + arquivo)

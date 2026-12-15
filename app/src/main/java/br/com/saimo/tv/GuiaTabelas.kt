@@ -71,7 +71,7 @@ object GuiaTabelas {
     /** Lê o que já está em disco, sem rede. */
     fun carregarCache(context: Context) {
         if (!atual.vazio) return
-        val texto = runCatching { File(context.filesDir, ARQUIVO).readText() }.getOrNull() ?: return
+        val texto = runCatching { Cofre.ler(File(context.filesDir, ARQUIVO)) }.getOrNull() ?: return
         atual = parse(texto)
     }
 
@@ -101,7 +101,7 @@ object GuiaTabelas {
         }.getOrNull() ?: return@withContext false
         val novos = parse(texto)
         if (novos.vazio) return@withContext false
-        runCatching { arquivo.writeText(texto) }
+        runCatching { Cofre.gravar(arquivo, texto) }
         if (novos == atual) return@withContext false
         atual = novos
         true
