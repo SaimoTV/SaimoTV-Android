@@ -67,6 +67,8 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
     private var canais: List<Channel> = emptyList()
     private var indice = 0
     private var fonte = 0
+    /** Fonte em que a tentativa começou: a troca automática dá a volta até ela. */
+    private var fonteInicial = 0
     private var tocou = false
     private var retomadas = 0
 
@@ -152,7 +154,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     // ---------- tocar ----------
 
-    private fun tocar(i: Int, f: Int = 0) {
+    private fun tocar(i: Int, f: Int = -1) {
         val alvo = (i + canais.size) % canais.size
         // Canal trancado (trocando para cima/baixo): só com a senha.
         val nome = canais[alvo].name
@@ -162,7 +164,10 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         }
         indice = alvo
         val canal = canais[indice]
-        fonte = f.coerceIn(0, (canal.sources.size - 1).coerceAtLeast(0))
+        // Sem fonte pedida, o canal abre na última que a pessoa assistiu.
+        val pedida = if (f >= 0) f else br.com.saimo.tv.FonteDoCanal.indice(this, canal)
+        fonte = pedida.coerceIn(0, (canal.sources.size - 1).coerceAtLeast(0))
+        fonteInicial = fonte
         tocou = false
         retomadas = 0
         aviso.visibility = View.GONE
@@ -191,8 +196,9 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     private fun proximaFonte() {
         val canal = canais.getOrNull(indice) ?: return
-        if (fonte + 1 < canal.sources.size) {
-            fonte += 1
+        val seguinte = (fonte + 1) % canal.sources.size.coerceAtLeast(1)
+        if (seguinte != fonteInicial) {
+            fonte = seguinte
             tocou = false
             retomadas = 0
             handler.removeCallbacks(prazo)
@@ -228,6 +234,9 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
                     retomadas = 0
                     handler.removeCallbacks(prazo)
                     carregando.visibility = View.GONE
+                    canais.getOrNull(indice)?.let {
+                        br.com.saimo.tv.FonteDoCanal.guardar(this@CelularPlayerActivity, it, fonte)
+                    }
                 }
                 Player.STATE_BUFFERING -> carregando.visibility = View.VISIBLE
                 else -> {}
@@ -336,6 +345,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         Painel.mostrar(this, getString(R.string.fontes_titulo, canal.name), canal.sources.mapIndexed { i, f ->
             Painel.Item(f.nome ?: getString(R.string.fontes_item_amigavel, i + 1),
                 f.quality?.takeUnless { it.equals("Qualidade não informada", true) }, marcado = i == fonte) {
+                br.com.saimo.tv.FonteDoCanal.guardar(this, canal, i)
                 tocar(indice, i)
             }
         })

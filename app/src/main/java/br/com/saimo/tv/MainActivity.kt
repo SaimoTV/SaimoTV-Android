@@ -186,6 +186,8 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
     }
     private var current = 0
     private var sourceIndex = 0
+    /** Fonte em que a tentativa começou: a troca automática dá a volta até ela. */
+    private var fonteInicial = 0
     private var retries = 0
 
     /// Posição focada dentro da lista aberta — não confundir com `current`, que
@@ -520,7 +522,11 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         if (indice >= 0) play(indice)
     }
 
-    private fun play(index: Int, source: Int = 0, apósFalha: Boolean = false) {
+    private fun play(index: Int, source: Int = -1, apósFalha: Boolean = false) {
+        // Sem fonte pedida, o canal abre na última que a pessoa assistiu.
+        @Suppress("NAME_SHADOWING")
+        val source = if (source >= 0) source else
+            ordered.getOrNull(index.coerceIn(ordered.indices))?.let { FonteDoCanal.indice(this, it) } ?: 0
         val mudouDeFonte = current != index.coerceIn(ordered.indices) || sourceIndex != source
         val mesmoCanal = ordered.getOrNull(current)?.name == ordered.getOrNull(index.coerceIn(ordered.indices))?.name
         val novo = ordered.getOrNull(index.coerceIn(ordered.indices))?.name
@@ -533,6 +539,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         }
         current = index.coerceIn(ordered.indices)
         sourceIndex = source
+        if (!apósFalha) fonteInicial = source
         val channel = ordered[current]
         if (isModoRadio) {
             painelRadio.mostrar(channel, current, ordered.size)
@@ -684,6 +691,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     val demorou = android.os.SystemClock.elapsedRealtime() - tentativaDesde
                     Log.i("SaimoTV", "tocou em $demorou ms (fonte ${sourceIndex + 1})")
                     ordered.getOrNull(current)?.let { canal ->
+                        FonteDoCanal.guardar(this@MainActivity, canal, sourceIndex)
                         val categoriaMonitor = categoriaNoMonitor(canal)
                         Telemetria.tocou(categoriaMonitor, canal.name, canal.sources.getOrNull(sourceIndex)?.url.orEmpty(),
                             sourceIndex + 1, demorou)
@@ -750,8 +758,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
             // Each channel lists its sources in preference order; a dead or
             // expired link falls through to the next before giving up.
-            if (sourceIndex + 1 < channel.sources.size) {
-                play(current, sourceIndex + 1, apósFalha = true)
+            val seguinte = (sourceIndex + 1) % channel.sources.size
+            if (seguinte != fonteInicial) {
+                play(current, seguinte, apósFalha = true)
                 return
             }
             avisarQueCaiu(channel)
@@ -762,7 +771,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             }
             showStatus(getString(R.string.reconnecting))
             val delay = min(1.6.pow(retries.toDouble()) * 1000, 15_000.0).toLong()
-            handler.postDelayed({ play(current, 0) }, delay)
+            handler.postDelayed({ play(current) }, delay)
         }
     }
 
@@ -1010,11 +1019,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             play(current, sourceIndex, apósFalha = true)
             return
         }
-        if (sourceIndex + 1 < channel.sources.size) {
-            play(current, sourceIndex + 1, apósFalha = true)
-        } else {
-            play(current, 0, apósFalha = true)
-        }
+        play(current, (sourceIndex + 1) % channel.sources.size, apósFalha = true)
     }
 
     /**
@@ -1039,8 +1044,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val categoriaMonitor = categoriaNoMonitor(channel)
             Telemetria.falhou(categoriaMonitor, channel.name, channel.sources.getOrNull(sourceIndex)?.url.orEmpty(),
             sourceIndex + 1, "sem imagem em ${SOURCE_TIMEOUT_MS / 1000} s")
-        if (sourceIndex + 1 < channel.sources.size) {
-            play(current, sourceIndex + 1, apósFalha = true)
+        val seguinte = (sourceIndex + 1) % channel.sources.size
+        if (seguinte != fonteInicial) {
+            play(current, seguinte, apósFalha = true)
         } else {
             avisarQueCaiu(channel)
             canalForaDoAr(channel)
@@ -1240,6 +1246,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 marcado = i == marcada) {
                 if (listPanel.visibility == View.VISIBLE) closeList()
                 retries = 0
+                ordered.getOrNull(index)?.let { FonteDoCanal.guardar(this, it, i) }
                 play(index, i)
             }
         }, getString(R.string.fontes_dica))
@@ -1414,7 +1421,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val secao = Categorias.de(canal)
         val parecidos = ordered.filter { it.name != canal.name && Categorias.de(it) == secao }.take(4)
         Painel.mostrar(this, getString(R.string.fora_titulo, canal.name), listOf(
-            Painel.Item(getString(R.string.player_tentar_de_novo), icone = R.drawable.ic_replay) { retries = 0; play(current, 0) },
+            Painel.Item(getString(R.string.player_tentar_de_novo), icone = R.drawable.ic_replay) { retries = 0; play(current) },
         ) + parecidos.map { c ->
             Painel.Item(getString(R.string.fora_ir, c.name), Epg.nowNext(c.name)?.first?.title) {
                 retries = 0; play(ordered.indexOf(c))
@@ -2451,6 +2458,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     override fun escolherFonteDoConnect(indice: Int) {
         if (ordered.getOrNull(current)?.sources?.getOrNull(indice) == null) return
         retries = 0
+        FonteDoCanal.guardar(this, ordered[current], indice)
         play(current, indice)
         Connect.notificarMudancaDeEstado()
     }
@@ -2475,6 +2483,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val novasFontes = c.sources.size
         if (novasFontes > 1) {
             val prox = (sourceIndex + delta + novasFontes) % novasFontes
+            FonteDoCanal.guardar(this, c, prox)
             play(current, prox)
         }
         Connect.notificarMudancaDeEstado()

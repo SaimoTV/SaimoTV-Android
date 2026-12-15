@@ -51,6 +51,10 @@ arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualizaç
 
 - **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Na TV é a primeira pílula da lista de canais; no celular, o botão acima da busca.
 
+## Ao vivo: fonte lembrada por canal
+
+Cada canal abre na última fonte que você assistiu nele (a que tocou ou a que você escolheu), por perfil. Guardada pelo endereço, não pelo número; se ela saiu do catálogo, volta à primeira. Se ela não abrir, a troca automática passa pelas outras, dando a volta. TV Box, tela dupla e celular: `FonteDoCanal.kt`.
+
 ## App de celular nativo (variante `celular`)
 
 O mesmo projeto monta dois apps (`productFlavors` em `app/build.gradle.kts`):

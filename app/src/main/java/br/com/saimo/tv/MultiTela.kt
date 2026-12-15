@@ -86,6 +86,7 @@ class SegundaTela(
     var canal: Channel? = null
         private set
     private var fonte = 0
+    private var fonteInicial = 0
     /** A fonte no ar, para a faixa do canal dizer qual temporada/versão é. */
     val fonteAtual: Int get() = fonte
     private var tocou = false
@@ -165,13 +166,14 @@ class SegundaTela(
         return true
     }
 
-    /** Põe um canal nesta metade, a partir da primeira fonte. */
+    /** Põe um canal nesta metade, a partir da última fonte assistida nele. */
     fun tocar(novo: Channel) {
         canal = novo
         falhasDeDecodificador = 0
         preencherRotulo(nome, logo, inicial, novo, numero(novo))
         rotulo.visibility = View.VISIBLE
-        abrir(0, retomando = false)
+        fonteInicial = FonteDoCanal.indice(tela, novo)
+        abrir(fonteInicial, retomando = false)
         Connect.notificarMudancaDeEstado()
     }
 
@@ -216,8 +218,9 @@ class SegundaTela(
     /** A fonte não serviu: vai para a seguinte, ou desiste com um aviso. */
     private fun avancar() {
         val atual = canal ?: return
-        if (fonte + 1 < atual.sources.size) {
-            abrir(fonte + 1, retomando = false)
+        val seguinte = (fonte + 1) % atual.sources.size
+        if (seguinte != fonteInicial) {
+            abrir(seguinte, retomando = false)
             return
         }
         handler.removeCallbacks(prazo)
@@ -241,6 +244,7 @@ class SegundaTela(
                     tocou = true
                     retomadas = 0
                     falhasDeDecodificador = 0
+                    canal?.let { FonteDoCanal.guardar(tela, it, fonte) }
                     handler.removeCallbacks(prazo)
                     aviso.visibility = View.GONE
                     Connect.notificarMudancaDeEstado()
