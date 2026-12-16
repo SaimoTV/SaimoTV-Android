@@ -55,6 +55,11 @@ Endereço de listas que publica `c/k` é lido cifrado (AES-256-GCM), e a cópia 
 
 - **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Na TV é a primeira pílula da lista de canais; no celular, o botão acima da busca.
 
+## Filme e série: a fonte caiu no meio
+
+- `RetomaDataSource` (só arquivo, nunca ao vivo): se o servidor fecha a conexão antes do fim, reabre no mesmo byte, com esperas de 0 a 10 s (8 tentativas). O player segue no buffer (até 2 min; 30 s nos aparelhos de pouca memória).
+- Se o erro ou o "fim" chegar ao player com mais de 2 min por tocar, ele pede a mesma fonte no mesmo ponto (0, 2, 4 e 8 s) e só então troca de fonte. Não fecha o filme.
+
 ## Ao vivo: fonte lembrada por canal
 
 Cada canal abre na última fonte que você assistiu nele (a que tocou ou a que você escolheu), por perfil. Guardada pelo endereço, não pelo número; se ela saiu do catálogo, volta à primeira. Se ela não abrir, a troca automática passa pelas outras, dando a volta. TV Box, tela dupla e celular: `FonteDoCanal.kt`.

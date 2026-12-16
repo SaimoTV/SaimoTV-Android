@@ -280,7 +280,7 @@ object Playback {
         }
     }
 
-    fun mediaSource(context: Context, source: Source): MediaSource {
+    fun mediaSource(context: Context, source: Source, arquivo: Boolean = false): MediaSource {
         // Arquivo no aparelho (download do celular): direto do disco.
         if (source.url.startsWith("file:") || source.url.startsWith("content:")) {
             return ProgressiveMediaSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context))
@@ -347,7 +347,9 @@ object Playback {
             // listas de IPTV é assim, muitas vezes sem extensão nenhuma na URL.
             // Mandá-lo para o HLS é pedir uma playlist a quem só tem vídeo: o
             // canal não abria no TV Box e abria no Mac, que passa pelo ffmpeg.
-            else -> ProgressiveMediaSource.Factory(http).createMediaSource(item)
+            // Só filme/série ([arquivo]): canal ao vivo não se retoma por posição.
+            else -> ProgressiveMediaSource.Factory(if (arquivo) RetomaDataSource.Factory(http) else http)
+                .createMediaSource(item)
         }
     }
 

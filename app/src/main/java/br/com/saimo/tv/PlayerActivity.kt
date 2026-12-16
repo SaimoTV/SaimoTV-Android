@@ -94,6 +94,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
         /// Fonte que não entrega imagem até aqui é fonte morta que não deu erro.
         private const val PRAZO_MS = 15_000L
+        /** Esperas entre retomadas no mesmo ponto, antes de trocar de fonte. */
+        private val ESPERAS_RETOMADA = longArrayOf(0, 2_000, 4_000, 8_000)
         private const val ESCONDER_MS = 5_000L
         private const val CONTAGEM_S = 10
         private const val ICONE_PLAY = "\u0000play"
@@ -174,6 +176,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     private var preferidaPosicao = -1
     private var preferidoBingeGroup: String? = null
     private var retomadas = 0
+    private var pontoRetomada = -1L
+    private var reconexao: Runnable? = null
     private var tocou = false
     private var tentativaDesde = 0L
     /** Endereço que o player recebeu de fato (o `/api/stream` já resolvido). */
@@ -646,7 +650,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         val headers = op?.headers.orEmpty()
         val refererHeader = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
         val uaHeader = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
-        val base = Playback.mediaSource(this, Source(url, referer = refererHeader, userAgent = uaHeader, headers = headers))
+        val base = Playback.mediaSource(this, Source(url, referer = refererHeader, userAgent = uaHeader, headers = headers), arquivo = true)
         val opcao = legendaExt ?: return base
         val srt = legendaExtSrt ?: return base
         val vtt = srt.trimStart().startsWith("WEBVTT", ignoreCase = true)
@@ -765,8 +769,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
      * Quanto do filme guardar adiantado. O padrão do ExoPlayer não tem teto em
      * bytes: num TV Box de 1 GB o filme em 1080p chegou a 75 MB de heap e
      * deixou 47 MB livres para o sistema, que matava o app. Lá ficam 15 a
-     * 30 s e 32 MB; nos outros, até 50 s e 96 MB — folga de sobra para rede
-     * ruim sem crescer sem fim.
+     * 30 s e 32 MB; nos outros, até 2 min dentro de 96 MB — folga para rede
+     * ruim e para reconectar a fonte sem a imagem parar.
      */
     private fun bufferDoFilme(): DefaultLoadControl =
         if (Aparelho.poucaMemoria) {
@@ -777,9 +781,9 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                 .build()
         } else {
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 50_000, 2_500, 5_000)
+                .setBufferDurationsMs(60_000, 120_000, 2_500, 5_000)
                 .setTargetBufferBytes(96 * 1024 * 1024)
-                .setPrioritizeTimeOverSizeThresholds(true)
+                .setPrioritizeTimeOverSizeThresholds(false)
                 .build()
         }
 
@@ -797,6 +801,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         }
         tocou = false
         retomadas = 0
+        pontoRetomada = -1
+        reconexao?.let(handler::removeCallbacks)
         tentativaDesde = SystemClock.elapsedRealtime()
         urlTocando = null
         handler.removeCallbacks(prazo)
@@ -972,7 +978,31 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         proximaFonte(p.currentPosition)
     }
 
+    /**
+     * Pede a mesma fonte de novo no ponto em que parou. Trocar de fonte recomeça
+     * noutro ponto, às vezes com outro áudio. Falso quando já insistiu demais
+     * sem o filme andar 30 s.
+     */
+    private fun retomar(ponto: Long): Boolean {
+        val p = player ?: return false
+        if (pontoRetomada >= 0 && ponto > pontoRetomada + 30_000) retomadas = 0
+        if (retomadas >= ESPERAS_RETOMADA.size) return false
+        pontoRetomada = ponto
+        val espera = ESPERAS_RETOMADA[retomadas++]
+        mostrarCarregando(getString(R.string.player_reconectando))
+        reconexao?.let(handler::removeCallbacks)
+        reconexao = Runnable {
+            if (player !== p) return@Runnable
+            p.stop()
+            p.seekTo(ponto)
+            p.prepare()
+            handler.postDelayed(prazo, PRAZO_MS)
+        }.also { handler.postDelayed(it, espera) }
+        return true
+    }
+
     private fun proximaFonte(posicao: Long) {
+        reconexao?.let(handler::removeCallbacks)
         tentadas += fonte
         val proxima = opcoes.indices.firstOrNull { it !in tentadas }
         if (proxima != null) {
@@ -1066,13 +1096,15 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                         Telemetria.falhou("vod", nomeTelemetria(), opcoes.getOrNull(fonte)?.url.orEmpty(),
                             fonte + 1, "terminou em ${p.currentPosition / 1000} s")
                         proximaFonte(0)
+                    } else if (duracao - p.currentPosition > 120_000) {
+                        // Faltando tanto, foi a fonte que parou, não o filme que acabou.
+                        if (!retomar(p.currentPosition)) proximaFonte(p.currentPosition)
                     } else {
                         terminou()
                     }
                 }
                 else -> Unit
             }
-            if (p.isPlaying) retomadas = 0
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1104,16 +1136,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             // Já tocava: é tropeço da origem, não fonte morta. Pede de novo o
             // mesmo pedaço antes de trocar de servidor — trocar recomeça noutro
             // ponto, às vezes com outro áudio.
-            if (tocou && retomadas < 3) {
-                retomadas++
-                mostrarCarregando(getString(R.string.player_reconectando))
-                val ponto = p.currentPosition
-                p.seekTo(ponto)
-                p.prepare()
-                p.playWhenReady = true
-                handler.postDelayed(prazo, PRAZO_MS)
-                return
-            }
+            if (tocou && retomar(p.currentPosition)) return
             proximaFonte(p.currentPosition)
         }
 
