@@ -68,7 +68,11 @@ class RadiosActivity : TelaComMenu() {
         val estilos = lista.groupBy { Radios.estiloDe(it) }
         for (estilo in Radios.ESTILOS) {
             val doEstilo = estilos[estilo].orEmpty()
-            if (doEstilo.size >= 4) filasNovas += Inicio.Fila(getString(estilo.titulo), doEstilo.map(::cartao), Inicio.Tipo.LARGO)
+            if (doEstilo.size >= 4) filasNovas += Inicio.Fila(estilo.titulo, doEstilo.map(::cartao), Inicio.Tipo.LARGO)
+        }
+        // Uma fileira por estado, com as rádios que a lista sabe de onde são.
+        lista.filter { it.uf != null }.groupBy { it.uf!! }.toSortedMap().forEach { (uf, rs) ->
+            if (rs.size >= 4) filasNovas += Inicio.Fila(getString(R.string.radios_de_estado, uf), rs.map(::cartao), Inicio.Tipo.LARGO)
         }
         // De A a Z: números e símbolos juntos numa fileira só, antes do A.
         lista.groupBy { r -> Radios.chave(r.nome).firstOrNull()?.takeIf { it in 'a'..'z' }?.uppercaseChar() ?: '#' }
@@ -94,7 +98,7 @@ class RadiosActivity : TelaComMenu() {
     }
 
     private fun cartao(r: Radios.Radio): Inicio.Cartao {
-        val estilo = Radios.estiloDe(r)?.let { getString(it.titulo) }
+        val estilo = Radios.estiloDe(r)?.titulo
         return Inicio.Cartao(
             titulo = r.nome,
             capa = r.logo.orEmpty(),

@@ -88,7 +88,7 @@ class CelularRadioActivity : TelaCelular() {
 
     private fun item(r: Radios.Radio) = MediaItem.Builder().setMediaId(r.url).setUri(r.url)
         .setMediaMetadata(MediaMetadata.Builder().setTitle(r.nome).setStation(r.nome)
-            .setArtist(Radios.estiloDe(r)?.let { getString(it.titulo) } ?: getString(R.string.celular_radios))
+            .setArtist(Radios.estiloDe(r)?.titulo ?: getString(R.string.celular_radios))
             .setArtworkUri(r.logo?.let { Uri.parse(it) }).setIsPlayable(true).build())
         .build()
 

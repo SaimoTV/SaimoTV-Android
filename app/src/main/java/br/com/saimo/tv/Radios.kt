@@ -17,26 +17,31 @@ import java.util.Locale
  */
 object Radios {
 
-    data class Radio(val nome: String, val url: String, val logo: String?)
+    /** [estiloDado] e [uf] vêm da lista (`nome|url|logo|estilo|uf`); sem eles o estilo sai do nome. */
+    data class Radio(val nome: String, val url: String, val logo: String?, val estiloDado: String? = null, val uf: String? = null)
 
     /** Um estilo de rádio, achado pelo nome dela. */
-    data class Estilo(val titulo: Int, val palavras: List<String>)
+    data class Estilo(val titulo: String, val palavras: List<String>)
 
     private const val ARQUIVO = "radios.txt"
 
     /// A ordem conta: rádio que cabe em dois estilos fica no primeiro.
     val ESTILOS = listOf(
-        Estilo(R.string.radios_rock, listOf("rock", "metal", "kiss", "punk")),
-        Estilo(R.string.radios_noticias, listOf("news", "noticia", "cbn", "gaucha", "itatiaia", "tupi",
-            "esporte", "jornal", "bandnews", "radio globo", "eldorado", "bandeirantes")),
-        Estilo(R.string.radios_gospel, listOf("gospel", "evangel", "catolic", "crista", "louvor", "aleluia",
-            "cancao nova", "novo tempo", "aparecida", "fe ", "deus", "jesus", "igreja", "biblia")),
-        Estilo(R.string.radios_pop, listOf("pop", "hits", "dance", "mix", "jovem pan", "transamerica",
-            "energia", "eletro", "club", "pulse", "top")),
-        Estilo(R.string.radios_brasileiras, listOf("sertanej", "mpb", "samba", "pagode", "forro", "nativa",
-            "caipira", "brega", "axe", "piseiro", "moda de viola")),
-        Estilo(R.string.radios_classica, listOf("classic", "jazz", "cultura", "educativa", "universit",
-            "instrumental", "blues", "lounge")),
+        Estilo("Notícias e esporte", listOf("news", "noticia", "cbn", "gaucha", "itatiaia", "tupi", "esporte", "jornal", "bandnews", "radio globo", "eldorado", "bandeirantes")),
+        Estilo("Gospel e católicas", listOf("gospel", "evangel", "catolic", "crista", "louvor", "aleluia", "cancao nova", "novo tempo", "aparecida", "fe ", "deus", "jesus", "igreja", "biblia")),
+        Estilo("Sertanejo", listOf("sertanej", "caipira", "moda de viola")),
+        Estilo("Forró e regional", listOf("forro", "piseiro", "brega", "axe", "nordest")),
+        Estilo("MPB, samba e pagode", listOf("mpb", "samba", "pagode")),
+        Estilo("Rock e metal", listOf("rock", "metal", "kiss", "punk")),
+        Estilo("Hip hop e funk", listOf("hip hop", "rap", "funk", "reggae")),
+        Estilo("Eletrônica e dance", listOf("eletro", "dance", "club", "pulse")),
+        Estilo("Retrô e flashback", listOf("flashback", "retro", "vintage", "oldies", "saudade")),
+        Estilo("Clássica e jazz", listOf("classic", "jazz", "instrumental", "lounge")),
+        Estilo("Pop e hits", listOf("pop", "hits", "mix", "jovem pan", "transamerica", "energia", "top")),
+        Estilo("Infantil", listOf("infantil", "kids")),
+        Estilo("Educativa e cultural", listOf("educativa", "cultura", "universit")),
+        Estilo("Internacional", emptyList()),
+        Estilo("Variadas", emptyList()),
     )
 
     /// Compilada uma vez: `chave` roda para cada rádio a cada desenho da lista.
@@ -47,6 +52,7 @@ object Radios {
         Normalizer.normalize(nome, Normalizer.Form.NFD).replace(ACENTOS, "").lowercase(Locale.ROOT)
 
     fun estiloDe(radio: Radio): Estilo? {
+        radio.estiloDado?.let { d -> return ESTILOS.firstOrNull { it.titulo == d } ?: Estilo(d, emptyList()) }
         val nome = chave(radio.nome) + " "
         return ESTILOS.firstOrNull { e -> e.palavras.any { nome.contains(it) } }
     }
@@ -56,7 +62,8 @@ object Radios {
         val nome = partes.getOrNull(0)?.trim().orEmpty()
         val url = partes.getOrNull(1)?.trim().orEmpty()
         if (nome.isEmpty() || !url.startsWith("http")) return@mapNotNull null
-        Radio(nome, url, partes.getOrNull(2)?.trim()?.takeIf { it.startsWith("http") })
+        Radio(nome, url, partes.getOrNull(2)?.trim()?.takeIf { it.startsWith("http") },
+            partes.getOrNull(3)?.trim()?.takeIf { it.isNotEmpty() }, partes.getOrNull(4)?.trim()?.takeIf { it.isNotEmpty() })
     }.distinctBy { it.nome }.toList()
 
     /** O que já está no aparelho: a última lista baixada. Rápido, sem rede. */

@@ -54,7 +54,7 @@ class PainelRadio(private val raiz: View, private val estaTocando: () -> Boolean
     fun mostrar(canal: Channel, posicao: Int, total: Int) {
         raiz.visibility = View.VISIBLE
         nome.text = canal.name
-        val estilo = Radios.estiloDe(Radios.Radio(canal.name, "", null))?.let { raiz.context.getString(it.titulo) }
+        val estilo = Radios.estiloDe(Radios.Radio(canal.name, "", null))?.titulo
         info.text = listOfNotNull(estilo, raiz.context.getString(R.string.radio_posicao, posicao + 1, total))
             .joinToString("  ·  ")
         inicial.text = canal.name.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty()

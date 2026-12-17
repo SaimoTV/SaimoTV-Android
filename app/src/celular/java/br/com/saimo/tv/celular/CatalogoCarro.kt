@@ -205,7 +205,7 @@ internal class CatalogoCarro(private val ctx: Context) {
             pai == RADIOS -> buildList {
                 if (Radios.recentes(ctx).isNotEmpty()) add(pasta(ESTILO + "recentes", ctx.getString(R.string.radios_recentes)))
                 val estilos = radios.groupBy { Radios.estiloDe(it) }
-                Radios.ESTILOS.forEachIndexed { i, e -> if ((estilos[e]?.size ?: 0) >= 4) add(pasta(ESTILO + i, ctx.getString(e.titulo))) }
+                Radios.ESTILOS.forEachIndexed { i, e -> if ((estilos[e]?.size ?: 0) >= 4) add(pasta(ESTILO + i, e.titulo)) }
                 if (radios.isNotEmpty()) add(pasta(TODAS, ctx.getString(R.string.celular_carro_todas)))
             }
             pai == ESTILO + "recentes" -> { val porNome = radios.associateBy { it.nome }; Radios.recentes(ctx).mapNotNull { porNome[it] }.map(::itemDaRadio) }
@@ -234,7 +234,7 @@ internal class CatalogoCarro(private val ctx: Context) {
     }
 
     private fun itemDaRadio(r: Radios.Radio) = tocavel(RADIO + r.url, r.nome,
-        Radios.estiloDe(r)?.let { ctx.getString(it.titulo) } ?: ctx.getString(R.string.celular_radios), r.logo, MediaMetadata.MEDIA_TYPE_RADIO_STATION, r.url)
+        Radios.estiloDe(r)?.titulo ?: ctx.getString(R.string.celular_radios), r.logo, MediaMetadata.MEDIA_TYPE_RADIO_STATION, r.url)
 
     private suspend fun eventos(): List<MediaItem> {
         val agora = System.currentTimeMillis()
