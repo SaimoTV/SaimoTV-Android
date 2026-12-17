@@ -121,6 +121,7 @@ object SincroniaConnect {
             put("favCanais", favCanais)
             put("perfis", perfis)
             put("perfisRemovidos", removidos)
+            Estatisticas.pacote(context).takeIf { it.length() > 0 }?.let { put("uso", it) }
             put("listas", JSONObject().apply {
                 put("canais", Enderecos.canais.orEmpty())
                 put("filmes", Enderecos.filmes.orEmpty())
@@ -221,6 +222,7 @@ object SincroniaConnect {
 
     /** Junta o que veio do celular ao que a TV tem. */
     suspend fun aplicar(context: Context, json: JSONObject) {
+        json.optJSONObject("uso")?.let { Estatisticas.aplicar(context, it) }
         // As fichas dizem se um título é filme ou série (ver filmeNoAcervo).
         runCatching { Generos.carregar(context) }
         val lista = json.optJSONArray("perfis")

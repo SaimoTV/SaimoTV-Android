@@ -144,6 +144,8 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
     /// painel fechado é trabalho jogado fora num aparelho fraco.
     private val tick = object : Runnable {
         override fun run() {
+            // Tempo de uso também ao vivo (o filme conta no PlayerActivity).
+            Estatisticas.tocando(this@MainActivity, ::player.isInitialized && player.isPlaying)
             if (Epg.tick()) {
                 // O refresh reconstrói as linhas visíveis; sem repor o foco na
                 // posição que a pessoa escolheu, ele voltaria para onde o

@@ -73,6 +73,14 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
     private var retomadas = 0
 
     private val esconder = Runnable { mostrarControles(false) }
+
+    /// Tempo de uso ao vivo: a cada 15 s enquanto toca (o filme conta no PlayerActivity).
+    private val contarUso = object : Runnable {
+        override fun run() {
+            br.com.saimo.tv.Estatisticas.tocando(this@CelularPlayerActivity, ::player.isInitialized && player.isPlaying)
+            handler.postDelayed(this, 15_000)
+        }
+    }
     private var aoTocar: View.OnTouchListener? = null
 
     /** Fonte que não abriu no prazo: a seguinte. */
@@ -226,7 +234,12 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
             if (controles.visibility == View.VISIBLE) atualizarInfo()
             atualizarJanelinha()
         }
-        override fun onIsPlayingChanged(isPlaying: Boolean) { atualizarJanelinha() }
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            atualizarJanelinha()
+            handler.removeCallbacks(contarUso)
+            if (isPlaying) { br.com.saimo.tv.Estatisticas.tocando(this@CelularPlayerActivity, true); handler.postDelayed(contarUso, 15_000) }
+            else br.com.saimo.tv.Estatisticas.parar()
+        }
         override fun onPlaybackStateChanged(estado: Int) {
             when (estado) {
                 Player.STATE_READY -> {
