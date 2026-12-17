@@ -140,18 +140,19 @@ object CanaisRegionais {
     /** Pergunta uma vez, na primeira abertura com praças na lista. */
     fun perguntarSePreciso(activity: Activity, aoMudar: () -> Unit) {
         if (perguntado(activity) || pracas(todos()).isEmpty() || activity.isFinishing || activity.isDestroyed) return
-        val nomes = arrayOf(Modo.AGRUPAR.titulo, Modo.TODOS.titulo, Modo.ESCOLHER.titulo)
-        val modos = arrayOf(Modo.AGRUPAR, Modo.TODOS, Modo.ESCOLHER)
+        // Com mensagem, o AlertDialog não mostra lista de itens: as três escolhas são botões.
+        fun escolher(m: Modo) {
+            definirModo(activity, m)
+            if (m == Modo.ESCOLHER) definirEscolhidos(activity, pracas(todos()).map { it.name }.toSet())
+            aoMudar()
+            if (m == Modo.ESCOLHER) escolherPracas(activity, aoMudar)
+        }
         androidx.appcompat.app.AlertDialog.Builder(activity)
             .setTitle("Canais regionais")
             .setMessage("Globo, SBT, Record e Band têm um canal para cada praça. Agrupar mostra um canal por rede e as praças viram fontes. Dá para mudar em Ajustes.")
-            .setItems(nomes) { _, qual ->
-                val m = modos[qual]
-                definirModo(activity, m)
-                if (m == Modo.ESCOLHER) definirEscolhidos(activity, pracas(todos()).map { it.name }.toSet())
-                aoMudar()
-                if (m == Modo.ESCOLHER) escolherPracas(activity, aoMudar)
-            }
+            .setPositiveButton(Modo.AGRUPAR.titulo) { _, _ -> escolher(Modo.AGRUPAR) }
+            .setNegativeButton(Modo.TODOS.titulo) { _, _ -> escolher(Modo.TODOS) }
+            .setNeutralButton(Modo.ESCOLHER.titulo) { _, _ -> escolher(Modo.ESCOLHER) }
             .setCancelable(false)
             .show()
     }
