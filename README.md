@@ -727,3 +727,6 @@ com acervo ou addon ativo. Conferido no emulador de Android TV com uma lista de 
 ## Tempo de uso total da conta (17/12)
 
 `Estatisticas` ganhou o contador do aparelho (todos os perfis) que viaja no pacote da conta (`uso`); o total mostrado soma todos os aparelhos. Ao vivo também conta (TV Box e celular; o filme já contava no PlayerActivity).
+
+## Canais regionais (17/12)
+Modo Agrupar (padrão) / Todos / Escolher para Globo, SBT, Record e Band. Contrato: SaimoPlayer/docs/canais-regionais.md.

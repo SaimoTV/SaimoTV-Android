@@ -146,6 +146,7 @@ class CelularActivity : AppCompatActivity() {
         val semFiltro = CanaisDaPessoa.peneirar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
         numeros = Categorias.ordenarFixo(semFiltro).mapIndexed { i, c -> c.name to i + 1 }.toMap()
         todos = br.com.saimo.tv.FiltroDeLista.aplicar(this, semFiltro)
+        window.decorView.post { br.com.saimo.tv.CanaisRegionais.perguntarSePreciso(this) { mostrar() } }
         val rotulo = br.com.saimo.tv.FiltroDeLista.rotulo(this, semFiltro)
         filtroDeLista.visibility = if (rotulo == null) View.GONE else View.VISIBLE
         filtroDeLista.text = rotulo

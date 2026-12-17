@@ -347,6 +347,9 @@ class AjustesActivity : TelaComMenu() {
                 }
             ))
         },
+        Opcao("Canais regionais", { CanaisRegionais.modo(this).titulo }) {
+            CanaisRegionais.abrir(this) { redesenhar() }
+        },
         Opcao("Estatísticas", { Estatisticas.texto(this) }) { },
     )
 

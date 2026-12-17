@@ -41,6 +41,10 @@ val semDerrubar = CoroutineExceptionHandler { _, erro ->
 class SaimoApp : Application(), SingletonImageLoader.Factory {
 
     companion object {
+        /** O contexto do app, para o que não recebe um (ex.: configuração dos canais regionais). */
+        @Volatile var instancia: android.content.Context? = null
+            private set
+
         var atividadeAtual: android.app.Activity? = null
             private set
 
@@ -56,6 +60,7 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        instancia = applicationContext
         Rotas.iniciar()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {

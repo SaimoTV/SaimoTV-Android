@@ -103,6 +103,14 @@ object FontesDesativadas {
      * for religado.
      */
     fun peneirarCanais(canais: List<Channel>): List<Channel> {
+        val vivos = peneirarSemRegionais(canais)
+        // A lista inteira fica guardada para a tela de escolha das praças.
+        CanaisRegionais.lembrar(vivos)
+        val ctx = SaimoApp.instancia ?: return vivos
+        return CanaisRegionais.aplicar(ctx, vivos)
+    }
+
+    private fun peneirarSemRegionais(canais: List<Channel>): List<Channel> {
         return canais.mapNotNull { canal ->
             val vivas = canal.sources.filterNot { desligado(it.url) }
             when {

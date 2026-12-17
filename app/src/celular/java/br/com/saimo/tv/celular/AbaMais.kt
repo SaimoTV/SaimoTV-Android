@@ -66,6 +66,9 @@ internal class AbaMais(private val tela: AppCompatActivity, private val escolher
         }
         separador()
         item(R.drawable.ic_search, c.getString(R.string.celular_buscar), null) { BuscaActivity.abrir(c) }
+        item(R.drawable.ic_guide, "Canais regionais", br.com.saimo.tv.CanaisRegionais.modo(c).titulo) {
+            br.com.saimo.tv.CanaisRegionais.abrir(c) { aoAbrir() }
+        }
         item(R.drawable.ic_guide, c.getString(R.string.guide), null) { c.startActivity(Intent(c, GuideActivity::class.java)) }
         if (br.com.saimo.tv.OnDemandFiltro.eventosVisiveis(c)) item(R.drawable.ic_football, c.getString(R.string.celular_eventos), null) { c.startActivity(Intent(c, CelularEventosActivity::class.java)) }
         item(R.drawable.ic_radio, c.getString(R.string.celular_radios), null) { c.startActivity(Intent(c, RadiosActivity::class.java)) }
