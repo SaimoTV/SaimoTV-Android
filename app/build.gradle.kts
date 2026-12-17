@@ -85,8 +85,8 @@ android {
         // Build da loja (Google Play): sem Apoie, Addons/Debrid, atualização por APK nem os
         // endereços prontos do Saimo. Ligado pelo tipo de build `loja`.
         buildConfigField("boolean", "LOJA", "false")
-        versionCode = 30603
-        versionName = "3.6.3"
+        versionCode = 30700
+        versionName = "3.7.0"
         externalNativeBuild { cmake { arguments("-DSAIMO_CHAVES_DIR=${chavesDir.invariantSeparatorsPath}") } }
     }
 
@@ -149,8 +149,8 @@ android {
             // A Proteção Automática da Google Play exige Android 7 (24) ou mais novo.
             minSdk = 24
             // Acima do 3.4.0 que foi para teste: o Android só troca por cima com versionCode maior.
-            versionCode = 30603
-            versionName = "3.6.3"
+            versionCode = 30700
+            versionName = "3.7.0"
             if (chaveCelular.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("celular")
         }
     }
