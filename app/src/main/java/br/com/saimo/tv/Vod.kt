@@ -494,6 +494,10 @@ object Vod {
      * nenhuma fonte enquanto o celular, com cópia mais nova, tocava normal.
      */
     suspend fun episodios(context: Context, letra: String, serie: Serie): List<Episodio> {
+        // Os links vêm como "servidor:id": sem a lista de servidores o montar devolve vazio e o
+        // episódio some. Abrindo direto do Continuar/Favoritos/Connect o índice ainda não foi lido
+        // (o TV Box, que perde o processo com pouca memória, cai nisso toda hora).
+        if (bases.isEmpty() && BASE != null) indicePublicado(context)
         val nome = "series-${gaveta(letra)}-${serie.pedaco}.txt"
         val doDisco = lerEpisodios(arquivoDe(context, serie.origem?.let(::File), nome), serie)
         if (doDisco.isNotEmpty() || serie.origem != null) return doDisco
@@ -618,11 +622,14 @@ object Vod {
         runCatching { marca.writeText(VERSAO_CACHE) }
     }
 
+    /**
+     * A letra em que o título está no catálogo: a primeira do nome, sem acento, como o
+     * gerador publica ("The Boys" fica em T, "O Poderoso Chefão" em O). Tirar artigo aqui
+     * mandava "The Boys" para B, onde a série não existe.
+     */
     fun gavetaDaLetra(titulo: String): String {
-        val limpo = Generos.semAno(titulo).trim()
-            .removePrefix("O ").removePrefix("A ")
-            .removePrefix("Os ").removePrefix("As ")
-            .removePrefix("The ").trim()
+        val limpo = java.text.Normalizer.normalize(Generos.semAno(titulo).trim(), java.text.Normalizer.Form.NFKD)
+            .filter { it.code < 128 }
         val c = limpo.firstOrNull()?.uppercaseChar() ?: return "#"
         return if (c in 'A'..'Z') c.toString() else "#"
     }

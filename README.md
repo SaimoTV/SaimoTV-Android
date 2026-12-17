@@ -721,3 +721,5 @@ com acervo ou addon ativo. Conferido no emulador de Android TV com uma lista de 
 ## Série "sem fonte" no TV Box (17/12)
 
 `Vod.episodios` usava só a cópia em disco do pedaço de episódios (conferida por trás a cada 6 h). Com a cópia velha, ou um download que falhou, a série era achada e vinha sem episódio algum: o TV Box mostrava "sem fonte" e o celular, com cópia mais nova, tocava. Agora, achando a série e nenhum episódio, baixa de novo a letra e o pedaço sem passar pelo disco.
+
+**The Boys (17/12):** dois defeitos no mesmo caminho. (1) `Vod.episodios` não carregava a lista de servidores antes de montar os links "servidor:id"; abrindo direto do Continuar/Favoritos/Connect (índice ainda não lido, comum no TV Box que perde o processo) os episódios só com esse formato sumiam. Agora carrega as bases primeiro, como `filmesBruto` já fazia. (2) `gavetaDaLetra` tirava "The/O/A" e mandava "The Boys" para a letra B; o catálogo usa a primeira letra do nome (T). Agora igual ao gerador.
