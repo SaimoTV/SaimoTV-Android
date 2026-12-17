@@ -23,6 +23,8 @@ object VodFavoritos {
         val serie: Boolean,
         val letra: String,
         val ano: String = "",
+        /** Id do TMDB: não muda quando a fonte, a letra ou a grafia mudam. */
+        val tmdb: Int = 0,
     ) {
         val nomeCompleto: String
             get() = if (ano.isBlank()) titulo else "$titulo ($ano)"
@@ -38,7 +40,7 @@ object VodFavoritos {
         val out = texto.lineSequence().mapNotNull { linha ->
             val campos = linha.split("\t")
             if (campos.size < 3 || campos[2].isBlank()) null
-            else Item(campos[2], campos[0] == "s", campos[1], campos.getOrNull(3).orEmpty())
+            else Item(campos[2], campos[0] == "s", campos[1], campos.getOrNull(3).orEmpty(), campos.getOrNull(4)?.toIntOrNull() ?: 0)
         }.toMutableList()
         cache = out
         return out
@@ -63,9 +65,10 @@ object VodFavoritos {
                 lista.firstOrNull { Vod.normalizar(it.achado.titulo) == Vod.normalizar(f.titulo) }
                     ?: lista.firstOrNull { anoDoFav.isNotBlank() && it.achado.ano == anoDoFav }
                     ?: lista.singleOrNull()
-            val melhor = escolher(candidatos.filter { it.serie == f.serie })
+            val porId = if (f.tmdb > 0) todas.firstOrNull { it.serie == f.serie && Generos.id(it.achado.titulo, it.serie) == f.tmdb } else null
+            val melhor = porId ?: escolher(candidatos.filter { it.serie == f.serie })
                 ?: escolher(candidatos.filter { it.serie != f.serie })
-            if (melhor != null) Item(melhor.achado.titulo, melhor.serie, melhor.achado.letra, melhor.achado.ano) else f
+            if (melhor != null) Item(melhor.achado.titulo, melhor.serie, melhor.achado.letra, melhor.achado.ano, f.tmdb) else f
         }.distinctBy { Triple(it.serie, it.titulo, it.ano) }
     }
 
@@ -81,7 +84,7 @@ object VodFavoritos {
         val fora = atual.removeAll {
             it.titulo == item.titulo && it.serie == item.serie && it.ano == item.ano
         }
-        if (!fora) atual.add(0, item)
+        if (!fora) atual.add(0, if (item.tmdb > 0) item else item.copy(tmdb = Generos.id(item.nomeCompleto, item.serie) ?: Generos.id(item.titulo, item.serie) ?: 0))
         gravar(context, atual)
         Remocoes.anotarFavorito(context, item.serie, item.titulo, item.ano, removido = fora)
         Connect.avisarMudancaLocal(context, 1000)
@@ -90,7 +93,7 @@ object VodFavoritos {
 
     private fun gravar(context: Context, itens: List<Item>) {
         val texto = itens.joinToString("\n") {
-            "${if (it.serie) "s" else "f"}\t${it.letra}\t${it.titulo}\t${it.ano}"
+            "${if (it.serie) "s" else "f"}\t${it.letra}\t${it.titulo}\t${it.ano}\t${it.tmdb.takeIf { id -> id > 0 } ?: ""}"
         }
         Perfis.prefs(context, ARQUIVO)
             .edit().putString(CHAVE, texto).apply()

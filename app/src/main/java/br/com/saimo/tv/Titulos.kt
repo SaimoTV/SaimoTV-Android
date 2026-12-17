@@ -96,7 +96,14 @@ object Titulos {
             get() = Progresso.Endereco(alvo.titulo, alvo.serie, alvo.letra, alvo.ano, alvo.colecao, tmdbId)
     }
 
-    suspend fun resolver(context: Context, alvo: Alvo): Resolvido? {
+    /**
+     * Favorito e "continuar" guardam nome e letra de quando foram salvos: as
+     * fontes mudam e o atalho deixava de abrir. Reencontra pelo TMDB/nome.
+     */
+    suspend fun resolver(context: Context, alvo: Alvo): Resolvido? =
+        resolverExato(context, Vod.reencontrar(context, alvo))
+
+    private suspend fun resolverExato(context: Context, alvo: Alvo): Resolvido? {
         Generos.carregar(context)
         if (alvo.colecao.isNotEmpty()) {
             val achado = Vod.colecao(context, alvo.colecao)

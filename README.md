@@ -713,3 +713,7 @@ addon ativo. Lista e Saimo filtram pela origem guardada em cada entrada do índi
 (`AddonsService.itensDoAddon`, até 12 catálogos × 100 títulos, sem repetir). Só aparece com alguma lista
 com acervo ou addon ativo. Conferido no emulador de Android TV com uma lista de teste de 4 filmes.
 
+
+## Favoritos e Continuar resistem à troca de fontes (17/12)
+
+- Favoritos e "Continue assistindo" reencontram o título no acervo de hoje (id do TMDB, depois nome normalizado): mudar fonte, letra ou grafia não quebra mais o atalho.

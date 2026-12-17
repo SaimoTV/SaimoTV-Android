@@ -439,6 +439,37 @@ object Vod {
             MARCAS.replace(java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD), "")
                 .lowercase(), " ").trim()
 
+    /**
+     * Acha no acervo de hoje um título guardado antes (favorito, "continuar").
+     * Nome + letra mudam quando as fontes mudam; o id do TMDB não. Ordem: o
+     * mesmo endereço, o id do TMDB, o nome sem acento/caixa/pontuação/ano.
+     */
+    suspend fun reencontrar(context: Context, alvo: Alvo): Alvo {
+        if (alvo.colecao.isNotEmpty() || alvo.letra.isBlank()) return alvo
+        val todas = entradas(context)
+        if (todas.isEmpty()) return alvo
+        if (todas.any { it.serie == alvo.serie && it.achado.letra == alvo.letra && it.achado.titulo == alvo.titulo }) return alvo
+        val mesmoTipo = todas.filter { it.serie == alvo.serie }
+        Generos.carregar(context)
+        val id = alvo.tmdbId.takeIf { it > 0 } ?: Generos.id(alvo.nomeCompleto, alvo.serie) ?: Generos.id(alvo.titulo, alvo.serie)
+        var achada: Entrada? = null
+        if (id != null && id > 0) {
+            val doId = mesmoTipo.filter { Generos.id(it.achado.titulo, it.serie) == id }
+            achada = doId.firstOrNull { alvo.ano.isNotBlank() && it.achado.ano == alvo.ano } ?: doId.firstOrNull()
+        }
+        if (achada == null) {
+            val k = normalizar(Generos.semAno(alvo.titulo))
+            if (k.isNotBlank()) {
+                val iguais = mesmoTipo.filter { normalizar(Generos.semAno(it.achado.titulo)) == k }
+                achada = iguais.firstOrNull { alvo.ano.isNotBlank() && it.achado.ano == alvo.ano } ?: iguais.firstOrNull()
+            }
+        }
+        return achada?.let {
+            alvo.copy(titulo = it.achado.titulo, letra = it.achado.letra, ano = it.achado.ano,
+                tmdbId = if (alvo.tmdbId > 0) alvo.tmdbId else (id ?: 0))
+        } ?: alvo
+    }
+
     /** Um filme específico, pelo nome, dentro da letra dele. */
     suspend fun filme(context: Context, achado: Achado): Filme? =
         filmes(context, achado.letra).firstOrNull { it.titulo == achado.titulo }
