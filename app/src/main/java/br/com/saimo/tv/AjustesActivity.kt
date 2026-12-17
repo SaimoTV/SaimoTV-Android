@@ -350,6 +350,9 @@ class AjustesActivity : TelaComMenu() {
         Opcao("Canais regionais", { CanaisRegionais.modo(this).titulo }) {
             CanaisRegionais.abrir(this) { redesenhar() }
         },
+        Opcao("Guias e listas editadas", { "${PersonalizadoNaConta.epgs().size} guias · ${PersonalizadoNaConta.editadas().size} listas" }) {
+            GuiasEListasTela.abrir(this) { redesenhar() }
+        },
         Opcao("Estatísticas", { Estatisticas.texto(this) }) { },
     )
 

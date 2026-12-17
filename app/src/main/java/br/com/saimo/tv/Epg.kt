@@ -81,7 +81,7 @@ data class Programme(
 object Epg {
 
     /// Feeds XMLTV (em ordem), guia da Pluto e apelidos de canal: de `guia.txt`.
-    private val FEEDS: List<String> get() = GuiaTabelas.atual.feeds
+    private val FEEDS: List<String> get() = PersonalizadoNaConta.urlsDeEpg() + GuiaTabelas.atual.feeds
     private val PLUTO_URL: String? get() = GuiaTabelas.atual.pluto
     private val PLUTO_ID = Regex("(?:plu-|images\\.pluto\\.tv/channels/)([0-9a-f]{24})")
     private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
@@ -607,7 +607,7 @@ object Epg {
     /// como fonte primária com sinopses.
     private fun signature(): String =
         "v6:" + Remote.channels.joinToString("|") { it.name }.hashCode().toString() +
-            ":" + GuiaTabelas.atual.hashCode()
+            ":" + GuiaTabelas.atual.hashCode() + ":" + PersonalizadoNaConta.urlsDeEpg().hashCode()
 
     /// A assinatura mora num arquivo à parte: antes, conferir se o cache
     /// valia relia os 7 MB do guia inteiro só para achar uma linha.

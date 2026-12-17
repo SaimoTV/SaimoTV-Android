@@ -214,7 +214,13 @@ object MinhasListas {
         ?.let { l -> (l.canais + l.restritos).mapNotNullTo(HashSet()) { it.sources.firstOrNull()?.url } }.orEmpty()
 
     /** Os canais que o Ao vivo mostra: a lista publicada (se há) mais as listas da pessoa. */
-    fun canaisDaTela(): List<Channel> = somar(Unlock.channels(), Unlock.unlocked)
+    fun canaisDaTela(): List<Channel> {
+        val base = somar(Unlock.channels(), Unlock.unlocked)
+        val editados = PersonalizadoNaConta.canaisEditados(Unlock.unlocked)
+        if (editados.isEmpty()) return base
+        val usados = base.mapTo(HashSet()) { it.name }
+        return base + editados.filter { usados.add(it.name) }
+    }
 
     // MARK: - Ações
 

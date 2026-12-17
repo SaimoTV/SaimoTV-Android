@@ -24,9 +24,21 @@ object CanaisRegionais {
     private fun prefs(c: Context) = c.getSharedPreferences("canais_regionais", Context.MODE_PRIVATE)
 
     fun modo(c: Context): Modo = Modo.values().firstOrNull { it.id == prefs(c).getString("modo", null) } ?: Modo.AGRUPAR
-    fun definirModo(c: Context, m: Modo) = prefs(c).edit().putString("modo", m.id).putBoolean("perguntado", true).apply()
+    fun em(c: Context): Long = prefs(c).getLong("em", 0L)
+    fun definirModo(c: Context, m: Modo) = prefs(c).edit().putString("modo", m.id).putBoolean("perguntado", true).putLong("em", System.currentTimeMillis()).apply()
+    /** Ajuste que veio da conta: vale se for mais novo que o daqui. */
+    fun aplicarDaConta(c: Context, o: org.json.JSONObject): Boolean {
+        val em = o.optLong("em")
+        val m = Modo.values().firstOrNull { it.id == o.optString("modo") }
+        if (m == null || em <= em(c)) return false
+        val a = o.optJSONArray("escolhidos")
+        val set = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }.toSet()
+        prefs(c).edit().putString("modo", m.id).putBoolean("perguntado", true)
+            .putStringSet("escolhidos", set).putLong("em", em).apply()
+        return true
+    }
     fun escolhidos(c: Context): Set<String> = prefs(c).getStringSet("escolhidos", emptySet()) ?: emptySet()
-    fun definirEscolhidos(c: Context, s: Set<String>) = prefs(c).edit().putStringSet("escolhidos", s).apply()
+    fun definirEscolhidos(c: Context, s: Set<String>) = prefs(c).edit().putStringSet("escolhidos", s).putLong("em", System.currentTimeMillis()).apply()
     fun perguntado(c: Context) = prefs(c).getBoolean("perguntado", false)
 
     private fun normalizar(s: String): String =
