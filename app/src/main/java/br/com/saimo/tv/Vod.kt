@@ -483,10 +483,29 @@ object Vod {
             ?: series(context, achado.letra, fresco = true).firstOrNull(igual)
     }
 
-    /** Episódios de uma série. Baixa só o pedaço em que ela está. */
+    /**
+     * Episódios de uma série. Baixa só o pedaço em que ela está.
+     *
+     * O pedaço em disco pode ser de antes da série (ou do número do pedaço que a
+     * letra de hoje aponta): achar a série e não achar episódio nenhum nunca é
+     * "série sem fonte", é cópia velha ou download que falhou. Aí baixa de novo
+     * a letra e o pedaço, sem passar pelo disco. Sem isto a TV Box, que guarda o
+     * acervo por mais tempo e tem rede e memória piores, abria a série sem
+     * nenhuma fonte enquanto o celular, com cópia mais nova, tocava normal.
+     */
     suspend fun episodios(context: Context, letra: String, serie: Serie): List<Episodio> {
         val nome = "series-${gaveta(letra)}-${serie.pedaco}.txt"
-        val texto = arquivoDe(context, serie.origem?.let(::File), nome) ?: return emptyList()
+        val doDisco = lerEpisodios(arquivoDe(context, serie.origem?.let(::File), nome), serie)
+        if (doDisco.isNotEmpty() || serie.origem != null) return doDisco
+
+        val nova = series(context, letra, fresco = true)
+            .firstOrNull { it.titulo == serie.titulo && (serie.ano.isBlank() || it.ano == serie.ano) } ?: serie
+        val nomeNovo = "series-${gaveta(letra)}-${nova.pedaco}.txt"
+        return lerEpisodios(arquivoDe(context, null, nomeNovo, fresco = true), nova)
+    }
+
+    private fun lerEpisodios(texto: String?, serie: Serie): List<Episodio> {
+        texto ?: return emptyList()
         val out = mutableListOf<Episodio>()
         var dentro = false
         for (linha in texto.lineSequence()) {

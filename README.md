@@ -717,3 +717,7 @@ com acervo ou addon ativo. Conferido no emulador de Android TV com uma lista de 
 ## Favoritos e Continuar resistem à troca de fontes (17/12)
 
 - Favoritos e "Continue assistindo" reencontram o título no acervo de hoje (id do TMDB, depois nome normalizado): mudar fonte, letra ou grafia não quebra mais o atalho.
+
+## Série "sem fonte" no TV Box (17/12)
+
+`Vod.episodios` usava só a cópia em disco do pedaço de episódios (conferida por trás a cada 6 h). Com a cópia velha, ou um download que falhou, a série era achada e vinha sem episódio algum: o TV Box mostrava "sem fonte" e o celular, com cópia mais nova, tocava. Agora, achando a série e nenhum episódio, baixa de novo a letra e o pedaço sem passar pelo disco.
