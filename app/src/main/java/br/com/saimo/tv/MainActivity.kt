@@ -1217,7 +1217,6 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             // Os números são os da lista inteira: o filtro não troca o número do canal.
             numeros = Categorias.ordenarFixo(semFiltro).mapIndexed { i, c -> c.name to i + 1 }.toMap()
             ordered = FiltroDeLista.aplicar(this, semFiltro)
-            handler.post { CanaisRegionais.perguntarSePreciso(this) { reorder() } }
         }
         adapter.numero = { numeroDe(it) }
         val found = ordered.indexOfFirst { it.name == playing }

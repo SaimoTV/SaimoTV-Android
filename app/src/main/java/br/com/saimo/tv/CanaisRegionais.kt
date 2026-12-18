@@ -3,12 +3,14 @@ package br.com.saimo.tv
 import android.app.Activity
 import android.content.Context
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Canais regionais das redes Globo, SBT, Record e Band (contrato em docs/canais-regionais.md).
  *
  * Três jeitos de ver: `todos` (cada praça no seu canal), `escolher` (só as praças marcadas) e
  * `agrupar` (padrão): um canal por rede, com as praças como fontes, cada uma com o nome da praça.
+ * Já abre agrupado, sem pergunta: quem quiser outro modo muda em Ajustes > Canais regionais.
  */
 object CanaisRegionais {
     enum class Modo(val id: String, val titulo: String, val detalhe: String) {
@@ -18,14 +20,23 @@ object CanaisRegionais {
     }
 
     val redes = listOf("Globo", "SBT", "Record", "Band")
+    private val redesNorm = mapOf("globo" to "Globo", "sbt" to "SBT", "record" to "Record", "band" to "Band")
     private val naoRegional = setOf("news", "sports", "sport", "play", "filmes", "kids", "mais", "series", "novelas", "cine", "noticias", "plus", "msc")
     private val etiquetas = setOf("hd", "fhd", "sd", "4k", "uhd", "h265", "hevc")
+    private val marcas = Regex("\\p{Mn}+")
+    private val naoAlfa = Regex("[^a-z0-9]+")
+    private val espacos = Regex("\\s+")
+
+    private const val CACHE_NAO_REGIONAL = "\u0000"
+    private const val CACHE_SEP = "\u0001"
+    /** Classificação já calculada por nome de canal: agrupar lê a lista sem repetir a normalização. */
+    private val cacheRegional = ConcurrentHashMap<String, String>()
 
     private fun prefs(c: Context) = c.getSharedPreferences("canais_regionais", Context.MODE_PRIVATE)
 
     fun modo(c: Context): Modo = Modo.values().firstOrNull { it.id == prefs(c).getString("modo", null) } ?: Modo.AGRUPAR
     fun em(c: Context): Long = prefs(c).getLong("em", 0L)
-    fun definirModo(c: Context, m: Modo) = prefs(c).edit().putString("modo", m.id).putBoolean("perguntado", true).putLong("em", System.currentTimeMillis()).apply()
+    fun definirModo(c: Context, m: Modo) = prefs(c).edit().putString("modo", m.id).putLong("em", System.currentTimeMillis()).apply()
     /** Ajuste que veio da conta: vale se for mais novo que o daqui. */
     fun aplicarDaConta(c: Context, o: org.json.JSONObject): Boolean {
         val em = o.optLong("em")
@@ -33,27 +44,38 @@ object CanaisRegionais {
         if (m == null || em <= em(c)) return false
         val a = o.optJSONArray("escolhidos")
         val set = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }.toSet()
-        prefs(c).edit().putString("modo", m.id).putBoolean("perguntado", true)
+        prefs(c).edit().putString("modo", m.id)
             .putStringSet("escolhidos", set).putLong("em", em).apply()
         return true
     }
     fun escolhidos(c: Context): Set<String> = prefs(c).getStringSet("escolhidos", emptySet()) ?: emptySet()
     fun definirEscolhidos(c: Context, s: Set<String>) = prefs(c).edit().putStringSet("escolhidos", s).putLong("em", System.currentTimeMillis()).apply()
-    fun perguntado(c: Context) = prefs(c).getBoolean("perguntado", false)
 
     private fun normalizar(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ").trim()
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(marcas, "").lowercase().replace(naoAlfa, " ").trim()
 
     /** (rede, praça) se o canal é regional de uma das quatro redes; praça vazia é o nacional. */
     fun regional(nome: String): Pair<String, String>? {
+        val salvo = cacheRegional[nome]
+        if (salvo != null) {
+            if (salvo == CACHE_NAO_REGIONAL) return null
+            val sep = salvo.indexOf(CACHE_SEP)
+            if (sep >= 0) return salvo.substring(0, sep) to salvo.substring(sep + 1)
+        }
+        val r = calcularRegional(nome)
+        if (cacheRegional.size > 8192) cacheRegional.clear()
+        cacheRegional[nome] = r?.let { it.first + CACHE_SEP + it.second } ?: CACHE_NAO_REGIONAL
+        return r
+    }
+
+    private fun calcularRegional(nome: String): Pair<String, String>? {
         val palavras = normalizar(nome).split(" ").filter { it.isNotEmpty() }
         val primeira = palavras.firstOrNull() ?: return null
-        val rede = redes.firstOrNull { normalizar(it) == primeira } ?: return null
+        val rede = redesNorm[primeira] ?: return null
         val resto = palavras.drop(1).toMutableList()
         while (resto.isNotEmpty() && resto.last() in etiquetas) resto.removeAt(resto.size - 1)
         if (resto.firstOrNull() in naoRegional) return null
-        val original = nome.trim().split(Regex("\\s+")).drop(1).toMutableList()
+        val original = nome.trim().split(espacos).drop(1).toMutableList()
         while (original.isNotEmpty() && normalizar(original.last()) in etiquetas) original.removeAt(original.size - 1)
         return rede to original.joinToString(" ")
     }
@@ -71,32 +93,42 @@ object CanaisRegionais {
         Modo.AGRUPAR -> agrupar(canais)
     }
 
+    private class Membro(val canal: Channel, val praca: String, val peso: Int)
+
     private fun agrupar(canais: List<Channel>): List<Channel> {
-        val grupos = LinkedHashMap<String, MutableList<Channel>>()
-        val saida = ArrayList<Channel>()
+        val grupos = LinkedHashMap<String, MutableList<Membro>>()
+        val saida = ArrayList<Channel>(canais.size)
         val posicao = HashMap<String, Int>()
         for (ch in canais) {
             val r = regional(ch.name)
             if (r == null) { saida += ch; continue }
-            if (r.first !in grupos) { posicao[r.first] = saida.size; saida += ch }
-            grupos.getOrPut(r.first) { mutableListOf() } += ch
+            val rede = r.first
+            val praca = r.second
+            if (rede !in grupos) {
+                posicao[rede] = saida.size
+                saida += ch
+                grupos[rede] = ArrayList()
+            }
+            val peso = if (praca.isEmpty()) 0 else if (normalizar(praca) == "sp") 1 else 2
+            grupos.getValue(rede) += Membro(ch, praca, peso)
         }
         for ((rede, membros) in grupos) {
-            fun peso(ch: Channel): Int {
-                val p = regional(ch.name)?.second.orEmpty()
-                return if (p.isEmpty()) 0 else if (normalizar(p) == "sp") 1 else 2
-            }
-            val ordenados = membros.sortedWith(compareBy({ peso(it) }, { it.name.lowercase() }))
+            membros.sortWith(compareBy({ it.peso }, { it.canal.name.lowercase() }))
             val fontes = ArrayList<Source>()
-            for (ch in ordenados) {
-                val praca = regional(ch.name)?.second.orEmpty().ifEmpty { "Nacional" }
-                ch.sources.forEachIndexed { i, s ->
-                    fontes += s.copy(nome = if (ch.sources.size > 1) "$praca · ${i + 1}" else praca)
+            var logo: String? = null
+            var categoria: String? = null
+            for (m in membros) {
+                val rotulo = m.praca.ifEmpty { "Nacional" }
+                val total = m.canal.sources.size
+                m.canal.sources.forEachIndexed { i, s ->
+                    fontes += s.copy(nome = if (total > 1) "$rotulo · ${i + 1}" else rotulo)
                 }
+                if (logo == null) logo = m.canal.logo
+                if (categoria == null) categoria = m.canal.categoria
             }
             val i = posicao[rede] ?: continue
             if (fontes.isEmpty()) continue
-            saida[i] = Channel(rede, ordenados.firstNotNullOfOrNull { it.logo }, fontes, ordenados.firstNotNullOfOrNull { it.categoria })
+            saida[i] = Channel(rede, logo, fontes, categoria)
         }
         return saida
     }
@@ -136,24 +168,4 @@ object CanaisRegionais {
 
     /** Guarda a lista inteira que chegou (cada tela chama ao montar a sua). */
     fun lembrar(canais: List<Channel>) { ultimaLista = canais }
-
-    /** Pergunta uma vez, na primeira abertura com praças na lista. */
-    fun perguntarSePreciso(activity: Activity, aoMudar: () -> Unit) {
-        if (perguntado(activity) || pracas(todos()).isEmpty() || activity.isFinishing || activity.isDestroyed) return
-        // Com mensagem, o AlertDialog não mostra lista de itens: as três escolhas são botões.
-        fun escolher(m: Modo) {
-            definirModo(activity, m)
-            if (m == Modo.ESCOLHER) definirEscolhidos(activity, pracas(todos()).map { it.name }.toSet())
-            aoMudar()
-            if (m == Modo.ESCOLHER) escolherPracas(activity, aoMudar)
-        }
-        androidx.appcompat.app.AlertDialog.Builder(activity)
-            .setTitle("Canais regionais")
-            .setMessage("Globo, SBT, Record e Band têm um canal para cada praça. Agrupar mostra um canal por rede e as praças viram fontes. Dá para mudar em Ajustes.")
-            .setPositiveButton(Modo.AGRUPAR.titulo) { _, _ -> escolher(Modo.AGRUPAR) }
-            .setNegativeButton(Modo.TODOS.titulo) { _, _ -> escolher(Modo.TODOS) }
-            .setNeutralButton(Modo.ESCOLHER.titulo) { _, _ -> escolher(Modo.ESCOLHER) }
-            .setCancelable(false)
-            .show()
-    }
 }
