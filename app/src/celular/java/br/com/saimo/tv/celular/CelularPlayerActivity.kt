@@ -37,6 +37,7 @@ import br.com.saimo.tv.Playback
 import br.com.saimo.tv.Preferencias
 import br.com.saimo.tv.R
 import br.com.saimo.tv.SaimoRenderersFactory
+import br.com.saimo.tv.Upscaling
 import kotlin.math.abs
 
 /**
@@ -108,6 +109,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
                 playWhenReady = true
                 addListener(ouvinte)
             }
+        Upscaling.aplicar(player)
         video.player = player
         receptorJanelinha = br.com.saimo.tv.Janelinha.ouvirPausa(this) {
             if (player.isPlaying) player.pause() else player.play()
@@ -276,7 +278,9 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         programa.text = if (canal.sources.size > 1) getString(R.string.celular_fonte_de, fonte + 1, canal.sources.size) else ""
         programa.visibility = if (programa.text.isEmpty()) View.GONE else View.VISIBLE
         val tam = player.videoSize
-        osd.atualizar(canal, numeroDoCanal(canal), br.com.saimo.tv.rotuloResolucao(tam.width, tam.height).substringAfter(" · "))
+        var resolucao = br.com.saimo.tv.rotuloResolucao(tam.width, tam.height).substringAfter(" · ")
+        resolucao += Upscaling.sufixoResolucao(tam.height, tam.width)
+        osd.atualizar(canal, numeroDoCanal(canal), resolucao)
         val favorito = Favorites.contains(canal.name)
         estrela.setImageResource(if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline)
         estrela.imageTintList = Ui.tingir(if (favorito) Ui.ACENTO else Ui.TEXTO)

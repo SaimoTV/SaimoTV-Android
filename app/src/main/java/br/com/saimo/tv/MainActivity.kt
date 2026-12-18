@@ -632,7 +632,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
                             if (bitrateDinâmicoBps > 0) {
                                 rotulo += String.format(java.util.Locale.US, " · %.1f Mbps", bitrateDinâmicoBps / 1_000_000f)
                             }
-                            if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(it.height)
+                            if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(it.height, it.width)
                             bannerResolution.text = rotulo
                             bannerResolution.visibility = if (rotulo.isEmpty() || faixaDaSegunda()) android.view.View.GONE else android.view.View.VISIBLE
                         }
@@ -671,7 +671,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             if (bitrateFinal > 0) {
                 rotulo += String.format(java.util.Locale.US, " · %.1f Mbps", bitrateFinal / 1_000_000f)
             }
-            if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(videoSize.height)
+            if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(videoSize.height, videoSize.width)
             
             bannerResolution.text = rotulo
             bannerResolution.visibility = if (rotulo.isEmpty() || faixaDaSegunda()) android.view.View.GONE else android.view.View.VISIBLE

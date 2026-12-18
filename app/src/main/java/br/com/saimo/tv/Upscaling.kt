@@ -35,17 +35,15 @@ object Upscaling {
 
     val modos = listOf(DESLIGADO, NITIDEZ_HD, SUPER_4K)
 
-    /**
-     * O celular não usa: a tela já é pequena e densa, e o caminho de efeitos da GPU deixava o
-     * filme escuro e arroxeado em celulares (o rótulo "Upscale 4K" fazia parecer vídeo 4K).
-     */
-    private val disponivel: Boolean get() = !CorDoVideo.soSdr
+    fun ativo(): Boolean = Preferencias.upscaling != DESLIGADO
 
-    fun ativo(): Boolean = disponivel && Preferencias.upscaling != DESLIGADO
+    /** Vídeo que já é 4K não precisa de upscaling (nem deve mostrar o selo). */
+    private fun ja4k(largura: Int, altura: Int): Boolean = largura >= 3800 || altura >= 2100
 
-    fun sufixoResolucao(alturaDoVideo: Int = 0): String {
+    fun sufixoResolucao(alturaDoVideo: Int = 0, larguraDoVideo: Int = 0): String {
         // Com o vídeo já na altura do alvo o upscaling fica desligado: o rótulo não diz que está.
-        if (!disponivel) return ""
+        if (Preferencias.upscaling == DESLIGADO) return ""
+        if (ja4k(larguraDoVideo, alturaDoVideo)) return ""
         if (alturaDoVideo > 0 && alturaDoVideo >= alvo(Preferencias.upscaling)) return ""
         return when (Preferencias.upscaling) {
             NITIDEZ_HD -> " · Upscale FHD"
@@ -55,8 +53,9 @@ object Upscaling {
     }
 
     private val aplicado = java.util.WeakHashMap<ExoPlayer, String>()
-    /** Altura do vídeo que cada player está tocando (0 = ainda não se sabe). */
+    /** Tamanho do vídeo que cada player está tocando (0 = ainda não se sabe). */
     private val alturaDoVideo = java.util.WeakHashMap<ExoPlayer, Int>()
+    private val larguraDoVideo = java.util.WeakHashMap<ExoPlayer, Int>()
     private val ouvindo = java.util.WeakHashMap<ExoPlayer, Boolean>()
     @Volatile private var alturaDaSaida = 1080
 
@@ -71,7 +70,7 @@ object Upscaling {
      * cada quadro 4K e tirava o vídeo da camada de hardware — era o que fazia o filme 4K travar.
      */
     private fun alvo(modo: String): Int = when (modo) {
-        SUPER_4K -> alturaDaSaida
+        SUPER_4K -> minOf(2160, alturaDaSaida)
         NITIDEZ_HD -> minOf(1080, alturaDaSaida)
         else -> 0
     }
@@ -79,16 +78,22 @@ object Upscaling {
     /** O modo que vale para este player agora, considerando o vídeo que está tocando. */
     private fun modoEfetivo(player: ExoPlayer): String {
         val modo = Preferencias.upscaling
-        if (modo == DESLIGADO || !disponivel) return DESLIGADO
+        if (modo == DESLIGADO) return DESLIGADO
         val altura = alturaDoVideo[player] ?: 0
+        val largura = larguraDoVideo[player] ?: 0
         // Sem saber o tamanho ainda, não liga: o vídeo começa direto pela camada de hardware, e o
         // efeito entra só se o vídeo for menor que o alvo.
         if (altura <= 0) return aplicado[player] ?: DESLIGADO
-        // HDR (HDR10/HLG) não passa pelo shader: o caminho de efeitos é SDR e deixava a imagem
-        // escura e lavada (4K no celular).
-        val transferencia = player.videoFormat?.colorInfo?.colorTransfer
+        // Já é 4K: não há o que ampliar.
+        if (ja4k(largura, altura)) return DESLIGADO
+        // HDR (HDR10/HLG) e BT.2020 não passam pelo shader: o caminho de efeitos é SDR e deixava
+        // a imagem escura e arroxeada (no celular o decodificador converte HDR para SDR, mas o
+        // formato ainda diz HDR; o shader leria os quadros SDR como HDR).
+        val info = player.videoFormat?.colorInfo
+        val transferencia = info?.colorTransfer
         if (transferencia == androidx.media3.common.C.COLOR_TRANSFER_ST2084 ||
             transferencia == androidx.media3.common.C.COLOR_TRANSFER_HLG) return DESLIGADO
+        if (info?.colorSpace == androidx.media3.common.C.COLOR_SPACE_BT2020) return DESLIGADO
         return if (altura >= alvo(modo)) DESLIGADO else modo
     }
 
@@ -119,21 +124,28 @@ object Upscaling {
         ouvindo[player] = true
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                val altura = tracks.groups
-                    .filter { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
-                    .flatMap { g -> (0 until g.length).filter { g.isTrackSelected(it) }.map { g.getTrackFormat(it).height } }
-                    .maxOrNull() ?: return
-                if (altura > 0) mudou(player, altura)
+                var melhor: androidx.media3.common.Format? = null
+                for (g in tracks.groups) {
+                    if (g.type != C.TRACK_TYPE_VIDEO || !g.isSelected) continue
+                    for (i in 0 until g.length) {
+                        if (!g.isTrackSelected(i)) continue
+                        val f = g.getTrackFormat(i)
+                        if (f.height > 0 && (melhor == null || f.height > melhor!!.height)) melhor = f
+                    }
+                }
+                val f = melhor ?: return
+                mudou(player, f.width, f.height)
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.height > 0) mudou(player, videoSize.height)
+                if (videoSize.height > 0) mudou(player, videoSize.width, videoSize.height)
             }
         })
     }
 
-    private fun mudou(player: ExoPlayer, altura: Int) {
-        if (alturaDoVideo[player] == altura) return
+    private fun mudou(player: ExoPlayer, largura: Int, altura: Int) {
+        if (alturaDoVideo[player] == altura && larguraDoVideo[player] == largura) return
+        larguraDoVideo[player] = largura
         alturaDoVideo[player] = altura
         aplicar(player)
     }
@@ -194,7 +206,7 @@ object Upscaling {
             // - Nitidez HD: leva SD/720p até 1080p (ou até a tela, se menor);
             // - Super 4K: até 2160p numa tela 4K; numa tela 1080p, fica em
             //   1080p só com a nitidez.
-            val targetMaxH = if (ultra4k) alturaDaTela
+            val targetMaxH = if (ultra4k) minOf(alturaDaTela, 2160)
                              else minOf(maxOf(inH, 1080), alturaDaTela, 1440)
 
             if (inH >= targetMaxH) {

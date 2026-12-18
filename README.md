@@ -635,7 +635,7 @@ O celular fica sempre em SDR (`CorDoVideo`): tela HDR de celular ligava o modo H
 
 ## Fontes 4K e ordem igual ao Mac
 
-`Vod` lê `marcas.txt` do acervo (endereço `base:id` + qualidade): em cada versão a fonte 4K vai primeiro (4K, FHD/HDR, sem marca, HD, SD; ordem do catálogo entre iguais) e o player mostra "Fonte N · 4K". No celular o Upscaling (shader CAS) não existe mais: o caminho de efeitos da GPU deixava o filme escuro e arroxeado, e a opção some dos Ajustes.
+`Vod` lê `marcas.txt` do acervo (endereço `base:id` + qualidade): em cada versão a fonte 4K vai primeiro (4K, FHD/HDR, sem marca, HD, SD; ordem do catálogo entre iguais) e o player mostra "Fonte N · 4K". O Upscaling (shader CAS) existe no TV Box e no celular: vídeo que já é 4K (largura ≥ 3800 ou altura ≥ 2100) não recebe o shader nem o selo, e HDR/BT.2020 também fica de fora (no celular o decodificador converte HDR para SDR, mas o formato ainda diz HDR; o shader lia os quadros SDR como HDR e escurecia/arroxeava a imagem).
 
 ## Licença
 

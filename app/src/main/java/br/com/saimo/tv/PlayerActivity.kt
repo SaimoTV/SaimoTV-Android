@@ -1061,7 +1061,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     private val ouvinte = object : Player.Listener {
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             var rotulo = rotuloResolucao(videoSize.width, videoSize.height).substringAfter(" · ")
-            if (rotulo.isNotBlank()) rotulo += Upscaling.sufixoResolucao(videoSize.height)
+            if (rotulo.isNotBlank()) rotulo += Upscaling.sufixoResolucao(videoSize.height, videoSize.width)
             resolucao.text = rotulo
             resolucao.visibility = if (rotulo.isBlank()) View.GONE else View.VISIBLE
             atualizarJanelinha()
